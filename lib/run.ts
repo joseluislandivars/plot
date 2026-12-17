@@ -18,6 +18,7 @@ export type RunInput = {
   idField: string | null;
   fieldName: string;
   params: MeasureParams;
+  autoExtend: boolean;
   pairs: PairInput[];
 };
 
@@ -79,14 +80,13 @@ export async function runMeasurement(input: RunInput, onProgress: (pct: number, 
         return { width: win.width, height: win.height, transform: color.transform, rgb: color.rgb, valid: color.valid, chm: heights };
       },
     };
-    const measured = await measurePlots(projected, view, input.params, toLonLat, (done, total) => {
-      onProgress(base + share * (0.2 + 0.8 * (done / total)), "Pair {k} of {pairs}, plot {i} of {n}", {
-        k: pairIndex + 1,
-        pairs: input.pairs.length,
-        i: done,
-        n: total,
+    const measured = await measurePlots(projected, view, input.params, toLonLat, (done, total, retry) => {
+      const fraction = input.autoExtend ? (retry ? 0.9 + 0.1 * done / total : 0.9 * done / total) : done / total;
+      const label = retry ? "Pair {k} of {pairs}, checking clipped plot {i} of {n}" : "Pair {k} of {pairs}, plot {i} of {n}";
+      onProgress(base + share * (0.2 + 0.8 * fraction), label, {
+        k: pairIndex + 1, pairs: input.pairs.length, i: done, n: total,
       });
-    });
+    }, input.autoExtend);
     for (const plot of measured) results.push({ ...plot, field, mosaic: pair.name, pair: pairIndex });
     crs = rgb.crs;
   }

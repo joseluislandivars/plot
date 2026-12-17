@@ -4,7 +4,7 @@ import { windowTransform, type Affine } from "@/lib/affine";
 import { rgbValidity } from "@/lib/canopeo";
 import { PlotError } from "@/lib/errors";
 import { measurePlots, PEANUT_PARAMS, type MeasureParams, type PlotInput, type RasterView } from "@/lib/measure";
-import { geomFromRings } from "@/lib/geometry";
+import { geomFromRings, intersectionArea } from "@/lib/geometry";
 import { sampleNearest } from "@/lib/sample";
 
 const PROJ = "+proj=utm +zone=14 +datum=WGS84 +units=m +no_defs";
@@ -117,7 +117,7 @@ describe("synthetic plot field", () => {
     expect(plots.every((plot) => plot.lengthM != null && plot.lengthM > 3.5 && plot.lengthM < 4.5)).toBe(true);
   });
 
-  it("flags canopy that reaches the search end", async () => {
+  it("respects a fixed search and retains the flag when a bounded retry cannot find an end", async () => {
     const { rgb, chm } = blank();
     for (let i = 0; i < chm.length; i++) {
       rgb[0][i] = 40;
@@ -125,10 +125,70 @@ describe("synthetic plot field", () => {
       rgb[2][i] = 50;
       chm[i] = 1;
     }
-    const [plot] = await measure([rect("A", 500003, 3389996, 500007, 3389998)], rgb, chm, { ...PEANUT_PARAMS, bufferM: 0 });
+    const plots = [rect("A", 500003, 3389996, 500007, 3389998)];
+    const params = { ...PEANUT_PARAMS, bufferM: 0 };
+    const [plot] = await measurePlots(plots, viewOf(rgb, chm), params, toLonLat, undefined, false);
+    const [retry] = await measure(plots, rgb, chm, params);
+    expect(retry.searchLengthM).toBe(9);
+    expect(retry.flags).toContain("possible_canopy_clipping");
+    expect(plot.searchLengthM).toBe(7);
     expect(plot.flags).toContain("possible_canopy_clipping");
     expect(plot.lengthM).toBeGreaterThan(6.9);
     expect(plot.lengthM).toBeLessThan(7.2);
+  });
+
+  it("extends only the clipped end and only rereads the affected plot", async () => {
+    const { rgb, chm } = blank();
+    const plots = [rect("A", 500003, 3389996, 500007, 3389998), rect("B", 500003, 3389992, 500007, 3389994)];
+    paint(rgb, chm, 500004, 3389996, 500008.7, 3389998, true);
+    paint(rgb, chm, 500003, 3389992, 500007, 3389994, true);
+    const view = viewOf(rgb, chm);
+    const read = view.read;
+    let calls = 0;
+    view.read = async win => { calls++; return read(win); };
+    const [a, b] = await measurePlots(plots, view, { ...PEANUT_PARAMS, bufferM: 0 }, toLonLat);
+    expect(calls).toBe(4);
+    expect(a.searchLengthM).toBeCloseTo(7.4);
+    expect(a.areaM2).toBeCloseTo(9.4);
+    expect(a.flags).not.toContain("possible_canopy_clipping");
+    expect(b.searchLengthM).toBe(7);
+    expect(b.areaM2).toBeCloseTo(8);
+  });
+
+  it("protects neighboring plots and shares the gap independently of input order", async () => {
+    const { rgb, chm } = blank();
+    const plots = [rect("A", 500002, 3389996, 500006, 3389998), rect("B", 500007, 3389996, 500011, 3389998)];
+    paint(rgb, chm, 500002, 3389996, 500011, 3389998, true);
+    const params = { ...PEANUT_PARAMS, searchLengthM: 4, bufferM: 0 };
+    const [a, b] = await measure(plots, rgb, chm, params);
+    const reversed = await measure([...plots].reverse(), rgb, chm, params);
+    expect(reversed).toEqual([b, a]);
+    expect(a.flags).toContain("possible_canopy_clipping");
+    expect(b.flags).toContain("possible_canopy_clipping");
+    expect(intersectionArea(a.extent!, b.extent!)).toBe(0);
+    expect(intersectionArea(a.extent!, plots[1].geometry)).toBe(0);
+    expect(intersectionArea(b.extent!, plots[0].geometry)).toBe(0);
+    expect(a.areaM2! + b.areaM2!).toBeLessThanOrEqual(18.00001);
+  });
+
+  it("keeps the warning at the mosaic edge and when a larger window cannot be read", async () => {
+    const { rgb, chm } = blank();
+    const plots = [rect("A", 500010, 3389996, 500014, 3389998)];
+    paint(rgb, chm, 500010, 3389996, 500015, 3389998, true);
+    const params = { ...PEANUT_PARAMS, searchLengthM: 6, bufferM: 0 };
+    const [edge] = await measure(plots, rgb, chm, params);
+    expect(edge.flags).toContain("possible_canopy_clipping");
+    const view = viewOf(rgb, chm);
+    const read = view.read;
+    let reads = 0;
+    view.read = async win => {
+      if (++reads > 1) throw new PlotError("A plot window is too large to read. Use coarser imagery or a shorter search.");
+      return read(win);
+    };
+    const [fallback] = await measurePlots(plots, view, { ...params, searchLengthM: 5 }, toLonLat);
+    expect(reads).toBe(2);
+    expect(fallback.searchLengthM).toBe(5);
+    expect(fallback.flags).toContain("possible_canopy_clipping");
   });
 
   it("flags an empty canopy and a window with no valid pixels", async () => {

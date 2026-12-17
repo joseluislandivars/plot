@@ -1,17 +1,7 @@
 /// <reference lib="webworker" />
-import { runMeasurement, type PairInput, type RunInput } from "@/lib/run";
-import type { MeasureParams } from "@/lib/measure";
+import { runMeasurement, type RunInput } from "@/lib/run";
 
-type Request = {
-  boundaryName: string;
-  boundary: ArrayBuffer;
-  idField: string | null;
-  fieldName: string;
-  params: MeasureParams;
-  pairs: PairInput[];
-};
-
-self.onmessage = async (event: MessageEvent<Request>) => {
+self.onmessage = async (event: MessageEvent<RunInput>) => {
   const input: RunInput = event.data;
   try {
     const result = await runMeasurement(input, (pct, template, values) => {

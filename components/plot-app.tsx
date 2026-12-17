@@ -75,6 +75,7 @@ export function PlotApp() {
     };
   }, [input, estimating]);
 
+  const [autoExtend, setAutoExtend] = useState(true);
   const [includeLines, setIncludeLines] = useState(true);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<{ pct: number; template: string; values: Record<string, string | number> } | null>(null);
@@ -227,6 +228,7 @@ export function PlotApp() {
         idField: idField || null,
         fieldName,
         params,
+        autoExtend,
         pairs: ready.map((pair) => ({
           name: pair.rgb?.name ?? "mosaic",
           rgb: pair.rgb,
@@ -252,6 +254,7 @@ export function PlotApp() {
     setEstimate(null);
     setPreview(null);
     setIncludeLines(true);
+    setAutoExtend(true);
     setRunning(false);
     setProgress(null);
     setResult(null);
@@ -444,7 +447,7 @@ export function PlotApp() {
               <div className="grid grid-cols-2 gap-2">
                 <NumberField label={t("Minimum height (m)")} hint={t("Pixels at or above this height are kept.")} value={field("minHeightM")} onChange={(value) => editSetting("minHeightM", value)} />
                 <NumberField label={t("Buffer (m)")} hint={t("Extra distance around each plot before the length search.")} value={field("bufferM")} onChange={(value) => editSetting("bufferM", value)} />
-                <NumberField label={t("Search length (m)")} hint={t("Long-axis distance centered on the plot.")} value={field("searchLengthM")} onChange={(value) => editSetting("searchLengthM", value)} />
+                <NumberField label={t("Search length (m)")} hint={autoExtend ? t("Starting length. Plot can extend clipped ends.") : t("Long-axis distance centered on the plot.")} value={field("searchLengthM")} onChange={(value) => editSetting("searchLengthM", value)} />
                 <label className="field col-span-2">
                   <span>{t("Field name")}</span>
                   <input value={fieldName} maxLength={80} onChange={(event) => setFieldName(event.target.value)} />
@@ -453,6 +456,10 @@ export function PlotApp() {
               </div>
               <details className="rounded-2xl bg-black/[0.03] px-3 py-2 text-sm">
                 <summary className="cursor-pointer">{t("Advanced")}</summary>
+                <label className="mt-2 flex items-center gap-2 text-[13px]">
+                  <input type="checkbox" checked={autoExtend} onChange={event => setAutoExtend(event.target.checked)} />
+                  {t("Extend clipped searches automatically")}
+                </label>
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <NumberField label={t("Seed inset (m)")} hint={t("How far inside the plot the seed sits.")} value={field("seedInsetM")} onChange={(value) => editSetting("seedInsetM", value)} />
                   <NumberField label={t("Bridge radius (m)")} hint={t("Joins nearby canopy pixels for grouping only.")} value={field("bridgeRadiusM")} onChange={(value) => editSetting("bridgeRadiusM", value)} />
@@ -526,7 +533,12 @@ export function PlotApp() {
                             <td className="border-t border-black/5 py-1 pr-2 tabular-nums">{formatNum(plot.widthM, 3)}</td>
                             <td className="border-t border-black/5 py-1 pr-2 tabular-nums">{formatNum(plot.areaM2, 2)}</td>
                             <td className="border-t border-black/5 py-1 pr-2 tabular-nums">{formatNum(plot.coverPct, 1)}</td>
-                            <td className="border-t border-black/5 py-1 text-xs text-muted">{plot.flags.map((flag) => t(FLAG_LABEL[flag] ?? flag)).join("; ")}</td>
+                            <td className="border-t border-black/5 py-1 text-xs text-muted">
+                              {plot.flags.map((flag) => t(FLAG_LABEL[flag] ?? flag)).join("; ")}
+                              {plot.searchLengthM > parseDecimal(field("searchLengthM")) && (
+                                <div className="whitespace-nowrap">{fillText("Search extended to {m} m", { m: formatNum(plot.searchLengthM, 3) })}</div>
+                              )}
+                            </td>
                           </tr>
                         );
                       })}
@@ -577,6 +589,7 @@ export function PlotApp() {
               <li>{t("Custom uses plot dimensions, pixel size and sampled heights of green pixels. It suggests one set of values for all pairs.")}</li>
               <li>{t("Rice is 0.30 m height, 0.5 m buffer, and 7 m search. Peanut is 0.05 m, 1 m, and 7 m.")}</li>
               <li>{t("No canopy means nothing passed the filters.")}</li>
+              <li>{t("Plot retries clipped ends without entering neighboring searches. Turn this off in Advanced for a fixed length.")}</li>
               <li>{t("May be clipped means the canopy reaches the end of the search.")}</li>
               <li>{t("Low valid data means less than half of the search has usable pixels.")}</li>
               <li>{t("Outside the mosaic means the search missed the image.")}</li>

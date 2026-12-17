@@ -1,12 +1,12 @@
 # Plot
 
-Plot measures canopy length, width, area, and green cover for each field plot using a drone orthomosaic and a canopy height model. Open the [web app](https://plot-measurement.apps.grok.bot) for a quick check. For large flights or the sample below, use the local version.
+Plot measures canopy length, width, area, and green cover for each field plot using a drone orthomosaic and a canopy height model. Run it locally on a desktop or laptop. Processing large images uses your computer’s memory and CPU.
 
 ## Run locally
 
-[Download Plot for macOS or Windows](https://github.com/joseluislandivars/plot/archive/refs/heads/main.zip) and extract the ZIP to a writable folder.
+[Download Plot for macOS or Windows](https://github.com/joseluislandivars/plot/archive/refs/heads/main.zip) and extract the ZIP before starting the app.
 
-- **macOS** — Open Terminal and run the command below if you extracted the ZIP in Downloads. If you moved the folder, open Terminal there and run `bash start.sh`.
+- **macOS** — Double-click the ZIP in Finder, then run the command below in Terminal if the folder is in Downloads. If you moved the folder, open Terminal there and run `bash start.sh`.
 - **Windows** — Double-click **Start.cmd** in the extracted folder.
 
 ```sh
@@ -25,7 +25,7 @@ npm run build
 npm start
 ```
 
-Open [127.0.0.1:4721](http://127.0.0.1:4721). If this port is busy, use the alternative address printed in the terminal. On later visits, run `npm start`. Both versions process files in your browser using your computer’s CPU and memory. Set **Map style → None** to work without online basemaps.
+Open [127.0.0.1:4721](http://127.0.0.1:4721). If this port is busy, use the alternative address printed in the terminal. On later visits, run `npm start`. Your files stay in your browser. Set **Map style → None** to work without online basemaps.
 
 ## Example output
 
@@ -50,6 +50,10 @@ In the local app, choose **Load sample field → Peanut → Measure**. The chart
    Plot preserves each plot’s interior and excludes competing search areas from the outer margin. Both fixed presets search 7 m along the plot. **Peanut** uses a 1 m buffer and a 0.05 m minimum height. **Rice** uses 0.5 m and 0.30 m.
 3. **[Identify green pixels](lib/canopeo.ts).** On a 0–255 scale, Canopeo requires red/green and blue/green below 0.95 and twice green minus red and blue above 20. **Cover** is the percentage of valid pixels in the assigned search area that pass this color test.
 4. **[Measure canopy](lib/measure.ts).** Apply the height threshold and retain connected groups that meet the area and interior overlap requirements. A 3 cm bridge can connect groups without adding pixels to their area. **Area** equals retained pixel count times pixel area. Length and width follow the plot axes and use geodesic distances on WGS84.
+
+**Automatic search adjustment** is on by default. If canopy touches a search end, Plot retries that end with up to 0.15, 0.40 and 1 m of extra length, capped at 25% of the starting length per end. It protects neighboring plot boundaries and their original search areas. Competing retries share the available gap. If the canopy still reaches the limit, **May be clipped** stays visible. To keep a fixed length, turn off **Extend clipped searches automatically** under **Advanced**.
+
+The table marks extended searches. Downloads include the search length used for each plot in `search_length_m` (`SEARCH_M` in shapefiles). A larger search can change the area used to calculate green cover.
 
 Cover and area can change independently. Short green plants can contribute to cover while falling below the height threshold for area. Review flags for missing canopy, clipping, limited valid data, and plots outside the image.
 

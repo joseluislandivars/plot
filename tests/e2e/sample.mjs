@@ -86,6 +86,10 @@ try {
   assert.equal(await settings.first().inputValue(), "0.3");
   await button("Peanut").click();
   assert.deepEqual((await values()).slice(0, 3), ["0.05", "1", "7"]);
+  await page.getByText("Advanced", { exact: true }).click();
+  const auto = page.getByRole("checkbox", { name: "Extend clipped searches automatically" });
+  assert.ok(await auto.isChecked());
+  await auto.uncheck();
   const run = button("Measure");
   await run.click();
   await button("Cancel").click();
@@ -108,9 +112,20 @@ try {
       assert.equal(rows.length, 12);
       const column = (key) => rows.map((r) => Number(r.split(",")[header.split(",").indexOf(key)]));
       assert.equal(Math.max(...column("area_m2")), 7.2);
+      assert.ok(column("search_length_m").every(value => value === 7));
       assert.ok(column("canopy_cover_pct").every((v) => v > 0 && v < 100));
     }
   }
+  await custom.click();
+  // The longest synthetic canopies end at 4 m. Their default 4.8 m
+  // windows have clearance, so start on the canopy edge for this check.
+  await settings.nth(2).fill("4");
+  await auto.check();
+  await run.click();
+  await button("CSV").waitFor();
+  const extended = page.locator("tbody tr").filter({ hasText: "Search extended to" });
+  assert.equal(await extended.count(), 3);
+  assert.equal(await extended.filter({ hasText: "May be clipped" }).count(), 0);
   await page.locator(".field input").first().fill("0.1");
   assert.equal(await button("CSV").count(), 0);
   await button("Clear").click();

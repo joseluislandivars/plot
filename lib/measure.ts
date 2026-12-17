@@ -19,6 +19,7 @@ import {
   type Geom,
   type Position,
 } from "@/lib/geometry";
+import { extendSearch, RETRY_STEPS_M, searchLimits } from "@/lib/search";
 import { selectCanopy } from "@/lib/select";
 
 export const MIN_SEED_AREA_M2 = 0.01;
@@ -65,6 +66,7 @@ export type PlotInput = {
 };
 
 export type MeasuredPlot = {
+  searchLengthM: number;
   id: string;
   row: number | null;
   col: number | null;
@@ -121,7 +123,8 @@ export async function measurePlots(
   view: RasterView,
   params: MeasureParams,
   toLonLat: (x: number, y: number) => [number, number],
-  onPlot?: (done: number, total: number) => void,
+  onPlot?: (done: number, total: number, retry: boolean) => void,
+  autoExtend = true,
 ): Promise<MeasuredPlot[]> {
   assertParams(params);
   if (plots.length > MAX_PLOTS) throw new PlotError("At most 65534 plots can be measured in one file.");
@@ -143,15 +146,21 @@ export async function measurePlots(
     const core = bufferGeom(plot.geometry, -params.seedInsetM);
     return isEmptyGeom(core) ? plot.geometry : core;
   });
+  const boundaries = plots.map(plot => plot.geometry);
   const searchBoxes = searches.map(bboxOf);
-  const cell = Math.max(20, params.searchLengthM);
-  const exclusive = searches.map((search, index) => {
-    const others = neighborIndexes(searchBoxes, index, cell)
-      .filter((other) => bboxHits(searchBoxes[index], searchBoxes[other]))
-      .map((other) => searches[other]);
-    const overlap = others.length ? intersectionGeom(search, unionGeoms(others)) : emptyGeom();
-    return ownedRegion(plots[index].geometry, search, overlap);
+  const boxes = searchBoxes.map(([west, south, east, north], i): BBox => {
+    const box = bboxOf(boundaries[i]);
+    return [Math.min(west, box[0]), Math.min(south, box[1]), Math.max(east, box[2]), Math.max(north, box[3])];
   });
+  function owned(search: Geom, index: number) {
+    const box = bboxOf(search);
+    const others: Geom[] = [];
+    for (let j = 0; j < boxes.length; j++) {
+      if (j !== index && bboxHits(box, boxes[j])) others.push(searches[j], boundaries[j]);
+    }
+    const overlap = others.length ? intersectionGeom(search, unionGeoms(others)) : emptyGeom();
+    return ownedRegion(boundaries[index], search, overlap);
+  }
 
   const rasterBox = rasterBounds(view.transform, view.width, view.height);
   if (!searchBoxes.some((box) => bboxHits(box, rasterBox))) {
@@ -159,10 +168,19 @@ export async function measurePlots(
   }
 
   const results: MeasuredPlot[] = [];
+  const clipped = new Map<number, { left: boolean; right: boolean }>();
+  async function read(index: number, search: Geom, win: PixelWindow, retry = false) {
+    const data = await view.read(win);
+    return measureWindow(data, {
+      retry, plot: boundaries[index], owned: owned(search, index), seed: seeds[index],
+      search, axis: axes[index], params, pixelAreaM2: area, bridge, toLonLat,
+    });
+  }
   for (let index = 0; index < plots.length; index++) {
     const plot = plots[index];
     const base = {
       id: plot.id,
+      searchLengthM: params.searchLengthM,
       row: plot.row,
       col: plot.col,
       properties: plot.properties,
@@ -173,23 +191,53 @@ export async function measurePlots(
     const win = bboxHits(searchBoxes[index], rasterBox) ? windowForBounds(view.transform, searchBoxes[index], view.width, view.height) : null;
     if (!win) {
       results.push({ ...base, areaM2: null, coverPct: null, lengthM: null, widthM: null, flags: [FLAG_OUTSIDE] });
-      onPlot?.(index + 1, plots.length);
+      onPlot?.(index + 1, plots.length, false);
       continue;
     }
-    const data = await view.read(win);
-    const measured = measureWindow(data, {
-      plot: plot.geometry,
-      owned: exclusive[index],
-      seed: seeds[index],
-      search: searches[index],
-      axis: axes[index],
-      params,
-      pixelAreaM2: area,
-      bridge,
-      toLonLat,
-    });
+    const { touched, ...measured } = await read(index, searches[index], win);
+    if (autoExtend && (touched.left || touched.right)) {
+      clipped.set(index, touched);
+    }
     results.push({ ...base, ...measured });
-    onPlot?.(index + 1, plots.length);
+    onPlot?.(index + 1, plots.length, false);
+  }
+
+  const pixel = Math.max(Math.hypot(view.transform.a, view.transform.d), Math.hypot(view.transform.b, view.transform.e));
+  let done = 0;
+  for (const [index, initial] of clipped) {
+    const limits = searchLimits(index, searches, boundaries, boxes, axes[index], clipped, pixel);
+    let touched = initial;
+    let previous = windowForBounds(view.transform, searchBoxes[index], view.width, view.height);
+    let extra = { left: 0, right: 0 };
+    for (const step of RETRY_STEPS_M) {
+      const next = {
+        left: touched.left ? Math.min(step, limits.left) : extra.left,
+        right: touched.right ? Math.min(step, limits.right) : extra.right,
+      };
+      if (next.left === extra.left && next.right === extra.right) break;
+      const search = extendSearch(searches[index], axes[index], next);
+      const win = windowForBounds(view.transform, bboxOf(search), view.width, view.height);
+      if (!win) break;
+      if (previous && win.col === previous.col && win.row === previous.row &&
+        win.width === previous.width && win.height === previous.height) continue;
+      previous = win;
+      let trial;
+      try {
+        trial = await read(index, search, win, true);
+      } catch (error) {
+        // An optional larger read must never discard a successful measurement.
+        if (error instanceof PlotError) break;
+        throw error;
+      }
+      const { touched: stillClipped, ...measured } = trial;
+      if (measured.areaM2 < (results[index].areaM2 ?? 0) || measured.flags.includes(FLAG_LOW_VALID)) break;
+      extra = next;
+      touched = { left: touched.left && stillClipped.left, right: touched.right && stillClipped.right };
+      const searchLengthM = params.searchLengthM + extra.left + extra.right;
+      results[index] = { ...results[index], ...measured, searchLengthM };
+      if (!touched.left && !touched.right) break;
+    }
+    onPlot?.(++done, clipped.size, true);
   }
   return results;
 }
@@ -197,6 +245,7 @@ export async function measurePlots(
 function measureWindow(
   data: WindowData,
   input: {
+    retry: boolean;
     plot: Geom;
     owned: Geom;
     seed: Geom;
@@ -245,6 +294,7 @@ function measureWindow(
   let selectedCount = 0;
   for (let i = 0; i < count; i++) selectedCount += selected[i];
   const flags: string[] = [];
+  const touched = { left: false, right: false };
   let lengthM: number | null = null;
   let widthM: number | null = null;
   let extent: Geom | null = null;
@@ -266,13 +316,22 @@ function measureWindow(
     const searchSpan = projectExtent(coordinatesOf(input.search), origin, input.axis);
     const step = Math.max(Math.abs(transform.a), Math.abs(transform.e), Math.abs(transform.b), Math.abs(transform.d));
     const tol = step * 1.01;
-    if (span.minX <= searchSpan.minX + tol || span.maxX >= searchSpan.maxX - tol) flags.push(FLAG_CLIPPING);
+    touched.left = span.minX <= searchSpan.minX + tol;
+    touched.right = span.maxX >= searchSpan.maxX - tol;
+    if (input.retry) {
+      // Extending off the raster or into nodata cannot establish a canopy end.
+      const validSpan = projectExtent(pixelCorners(eligible, width, height, transform), origin, input.axis);
+      touched.left ||= span.minX <= validSpan.minX + tol;
+      touched.right ||= span.maxX >= validSpan.maxX - tol;
+    }
+    if (touched.left || touched.right) flags.push(FLAG_CLIPPING);
   } else {
     flags.push(FLAG_NO_CANOPY);
   }
   const availableCount = countOnes(available);
   if (availableCount > 0 && eligibleCount / availableCount < LOW_VALID_FRACTION) flags.push(FLAG_LOW_VALID);
   return {
+    touched,
     areaM2: selectedCount * input.pixelAreaM2,
     coverPct: eligibleCount > 0 ? (coverCount / eligibleCount) * 100 : null,
     lengthM,
@@ -346,20 +405,6 @@ function candidatePairs(boxes: BBox[], cell: number) {
     }
   }
   return pairs;
-}
-
-function neighborIndexes(boxes: BBox[], index: number, cell: number) {
-  const keys = cellKeys(boxes[index], cell);
-  if (!keys) return boxes.map((_, other) => other).filter((other) => other !== index);
-  const found = new Set<number>();
-  for (let other = 0; other < boxes.length; other++) {
-    if (other === index) continue;
-    const otherKeys = cellKeys(boxes[other], cell);
-    if (!otherKeys || otherKeys.some((key) => keys.includes(key))) {
-      if (bboxHits(boxes[index], boxes[other])) found.add(other);
-    }
-  }
-  return [...found];
 }
 
 function cellKeys(box: BBox, cell: number) {

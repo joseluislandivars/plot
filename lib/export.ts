@@ -14,12 +14,13 @@ export type TableRow = {
   plot_length_m: number | null;
   plot_width_m: number | null;
   flags: string;
+  search_length_m: number;
   extra: Record<string, string | number | boolean | null>;
   plot: Geom;
   lengthLine: [Position, Position] | null;
 };
 
-const BASE = ["plot_id", "row", "col", "field", "mosaic", "area_m2", "canopy_cover_pct", "plot_length_m", "plot_width_m", "flags"] as const;
+const BASE = ["plot_id", "row", "col", "field", "mosaic", "area_m2", "canopy_cover_pct", "plot_length_m", "plot_width_m", "flags", "search_length_m"] as const;
 
 export function rowsFrom(plots: ResultPlot[]): TableRow[] {
   return plots.map((plot) => {
@@ -39,6 +40,7 @@ export function rowsFrom(plots: ResultPlot[]): TableRow[] {
       plot_length_m: plot.lengthM,
       plot_width_m: plot.widthM,
       flags: plot.flags.join(";"),
+      search_length_m: plot.searchLengthM,
       extra,
       plot: plot.plot,
       lengthLine: plot.lengthLine,
@@ -75,6 +77,7 @@ export function csvText(rows: TableRow[]) {
       num(row.plot_length_m, 4),
       num(row.plot_width_m, 4),
       row.flags,
+      num(row.search_length_m, 3),
       ...extras.map((key) => row.extra[key] ?? ""),
     ];
     lines.push(values.map(csvCell).join(","));
@@ -96,6 +99,7 @@ export async function xlsxBlob(rows: TableRow[]) {
     row.plot_length_m,
     row.plot_width_m,
     row.flags,
+    row.search_length_m,
     ...extras.map((key) => row.extra[key] ?? null),
   ]);
   const zip = new JSZip();
@@ -164,8 +168,9 @@ function propertiesOf(row: TableRow, kind: string) {
     canopy_cover_pct: row.canopy_cover_pct,
     plot_length_m: row.plot_length_m,
     plot_width_m: row.plot_width_m,
-    flags: row.flags,
     ...row.extra,
+    flags: row.flags,
+    search_length_m: row.search_length_m,
   };
 }
 
@@ -276,6 +281,7 @@ const DBF_FIELDS = [
   { name: "LENGTH_M", type: "N", size: 12, dec: 3 },
   { name: "WIDTH_M", type: "N", size: 12, dec: 3 },
   { name: "FLAGS", type: "C", size: 80, dec: 0 },
+  { name: "SEARCH_M", type: "N", size: 12, dec: 3 },
 ];
 
 function writeDbf(rows: TableRow[]) {
@@ -314,6 +320,7 @@ function writeDbf(rows: TableRow[]) {
       num(row.plot_length_m, 3),
       num(row.plot_width_m, 3),
       row.flags,
+      num(row.search_length_m, 3),
     ];
     let cursor = offset + 1;
     DBF_FIELDS.forEach((field, fieldIndex) => {

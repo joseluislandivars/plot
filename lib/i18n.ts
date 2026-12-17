@@ -25,6 +25,11 @@ export function subscribeLocale(listener: () => void) {
 
 /** English source text to Latin American Spanish. The product name stays Plot. */
 export const ES: Record<string, string> = {
+  "Extend clipped searches automatically": "Ampliar la búsqueda si hay recorte",
+  "Starting length. Plot can extend clipped ends.": "Longitud inicial. Plot puede ampliar los extremos recortados.",
+  "Search extended to {m} m": "Búsqueda ampliada a {m} m",
+  "Pair {k} of {pairs}, checking clipped plot {i} of {n}": "Par {k} de {pairs}, revisando parcela con recorte {i} de {n}",
+  "Plot retries clipped ends without entering neighboring searches. Turn this off in Advanced for a fixed length.": "Plot revisa los extremos recortados sin invadir las áreas de búsqueda vecinas. Para usar una longitud fija, desactiva esta opción en Avanzado.",
   "Preview": "Vista previa",
   "Loading mosaic preview…": "Cargando vista previa del mosaico…",
   "Mosaic preview unavailable. Check the file and its coordinates.": "No se puede mostrar el mosaico. Revisa el archivo y sus coordenadas.",
@@ -192,6 +197,11 @@ export const ES: Record<string, string> = {
 };
 
 export const PT: Record<string, string> = {
+  "Extend clipped searches automatically": "Ampliar a busca se houver corte",
+  "Starting length. Plot can extend clipped ends.": "Comprimento inicial. O Plot pode ampliar as extremidades cortadas.",
+  "Search extended to {m} m": "Busca ampliada para {m} m",
+  "Pair {k} of {pairs}, checking clipped plot {i} of {n}": "Par {k} de {pairs}, verificando parcela com corte {i} de {n}",
+  "Plot retries clipped ends without entering neighboring searches. Turn this off in Advanced for a fixed length.": "O Plot verifica as extremidades cortadas sem invadir as áreas de busca vizinhas. Para usar um comprimento fixo, desative a opção em Avançado.",
   "Preview": "Prévia",
   "Loading mosaic preview…": "Carregando prévia do mosaico…",
   "Mosaic preview unavailable. Check the file and its coordinates.": "Prévia do mosaico indisponível. Confira o arquivo e as coordenadas.",
