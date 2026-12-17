@@ -66,7 +66,7 @@ Run `npm run dev` for development, `npm test` for unit tests, and `npm run lint`
 
 </details>
 
-[All four tools](https://joseluislandivars.github.io/nadir/) · Nadir, FieldYield, Parcel and Plot
+[Explore all field tools](https://joseluislandivars.github.io/field-tools/)
 
 ## Credits
 
