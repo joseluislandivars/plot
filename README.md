@@ -4,11 +4,20 @@ Plot measures canopy length, width, area, and green cover for each field plot us
 
 ## Run locally
 
-[Download Plot for macOS or Windows](https://github.com/joseluislandivars/plot/archive/refs/heads/main.zip) and extract the ZIP to a writable folder. Double-click **Start.command** on macOS or **Start.cmd** on Windows. Keep the terminal open while you work. Press **Ctrl+C** to stop.
+[Download Plot for macOS or Windows](https://github.com/joseluislandivars/plot/archive/refs/heads/main.zip) and extract the ZIP to a writable folder.
+
+- **macOS** — Open Terminal and run the command below if you extracted the ZIP in Downloads. If you moved the folder, open Terminal there and run `bash start.sh`.
+- **Windows** — Double-click **Start.cmd** in the extracted folder.
+
+```sh
+cd "$HOME/Downloads/plot-main" && bash start.sh
+```
+
+Keep the terminal open while you work. Press **Ctrl+C** to stop.
 
 The first launch needs internet access and can take several minutes. The launcher uses Node.js 24 if installed. Otherwise it downloads and verifies a copy in this folder. Reopen the same launcher to use the saved build.
 
-**Manual setup** requires [Node.js 24](https://nodejs.org/). If you use nvm, run `nvm install` and `nvm use` in the extracted folder first.
+**Manual setup** requires [Node.js 24](https://nodejs.org/). With nvm, run `nvm use 24` before `npm ci` in each new terminal. If needed, run `nvm install 24` first.
 
 ```sh
 npm ci
@@ -20,7 +29,7 @@ Open [127.0.0.1:4721](http://127.0.0.1:4721). If this port is busy, use the alte
 
 ## Example output
 
-In the local app, choose **Load sample field → Measure**. The chart shows the third row of the [12-plot example](public/sample/) using the Peanut preset. Plot R03_C04 has **7.20 m²** of canopy and **30.2%** green cover.
+In the local app, choose **Load sample field → Peanut → Measure**. The chart shows the third row of the [12-plot example](public/sample/) using the Peanut preset. Plot R03_C04 has **7.20 m²** of canopy and **30.2%** green cover.
 
 ![Four simulated plots in row 3, with canopy length, width, area and cover. Area increases from 5.04 to 7.20 square meters.](docs/images/measurements.png)
 
@@ -34,7 +43,11 @@ In the local app, choose **Load sample field → Measure**. The chart shows the 
 ## How Plot measures canopy
 
 1. **Load the layers.** Choose nonoverlapping plot polygons in GeoJSON or a zipped shapefile. Add an RGB GeoTIFF and its canopy height GeoTIFF in meters. The RGB mosaic needs a projected coordinate system in meters, such as UTM. Plot aligns the boundaries and samples height on the RGB grid.
-2. **Define the search.** Plot preserves each plot’s interior and excludes competing search areas from the outer margin. Both presets search 7 m along the plot. **Peanut** uses a 1 m buffer and a 0.05 m minimum height. **Rice** uses 0.5 m and 0.30 m.
+   Plot shows the boundaries and a downsampled mosaic as you load them, in either order. The height model is only needed for settings and measurements.
+
+2. **Review the search settings.** [Custom](lib/suggest.ts) is selected by default. It samples up to 12 plot centers per pair and suggests 20% of the 90th percentile of positive heights at green pixels. With fewer than 32 valid samples it flags a 0.05 m fallback. The buffer is 20% of median plot width (up to 0.5 m). Search length covers the longest plot plus the buffer at both ends. Advanced values use plot width and pixel size. These are starting values shared across pairs. Check them against known plots. Select **Custom** again to reset edits.
+
+   Plot preserves each plot’s interior and excludes competing search areas from the outer margin. Both fixed presets search 7 m along the plot. **Peanut** uses a 1 m buffer and a 0.05 m minimum height. **Rice** uses 0.5 m and 0.30 m.
 3. **[Identify green pixels](lib/canopeo.ts).** On a 0–255 scale, Canopeo requires red/green and blue/green below 0.95 and twice green minus red and blue above 20. **Cover** is the percentage of valid pixels in the assigned search area that pass this color test.
 4. **[Measure canopy](lib/measure.ts).** Apply the height threshold and retain connected groups that meet the area and interior overlap requirements. A 3 cm bridge can connect groups without adding pixels to their area. **Area** equals retained pixel count times pixel area. Length and width follow the plot axes and use geodesic distances on WGS84.
 

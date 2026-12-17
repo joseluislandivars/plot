@@ -17,8 +17,7 @@ self.onmessage = async (event: MessageEvent<Request>) => {
     const result = await runMeasurement(input, (pct, template, values) => {
       self.postMessage({ type: "progress", pct, template, values });
     });
-    const buffers = result.previews.map((preview) => preview.rgba.buffer);
-    self.postMessage({ type: "result", result }, buffers);
+    self.postMessage({ type: "result", result });
   } catch (error) {
     self.postMessage({
       type: "error",

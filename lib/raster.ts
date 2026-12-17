@@ -38,7 +38,7 @@ type Directory = { getValue(name: string): unknown };
 
 /** Opens a GeoTIFF. Internal overviews, when present, are used for the map preview only. */
 export async function openRaster(blob: Blob): Promise<OpenedRaster> {
-  const main = await imagesOf(blob, null);
+  const main = await imagesOf(blob);
   const full = main[0];
   if (!full) throw new PlotError("The raster could not be read.");
   const crs = crsOf(full.image);
@@ -64,9 +64,8 @@ export async function readRgbWindow(source: OpenedRaster, win: PixelWindow) {
     samples,
     interleave: false,
   });
-  const count = win.width * win.height;
-  const rgb: [Float64Array, Float64Array, Float64Array] = [toFloat(raw[0], count), toFloat(raw[1], count), toFloat(raw[2], count)];
-  const alphaPlane = alpha == null ? null : toFloat(raw[3], count);
+  const rgb: RgbPlanes = [raw[0], raw[1], raw[2]];
+  const alphaPlane = alpha == null ? null : raw[3];
   const valid = rgbValidity(rgb, [source.nodata, source.nodata, source.nodata], null, alphaPlane, alpha != null);
   return { rgb, valid, transform: windowTransform(source.transform, win.col, win.row) };
 }
@@ -103,7 +102,7 @@ export async function readChmOnGrid(
     samples: [0],
     interleave: false,
   });
-  const values = toFloat(raw[0], win.width * win.height);
+  const values = raw[0];
   return sampleNearest(destWidth, destHeight, dest, values, win.width, win.height, windowTransform(source.transform, win.col, win.row), source.nodata, project ?? undefined);
 }
 
@@ -119,17 +118,24 @@ export async function previewRgb(source: OpenedRaster, box: BBox, maxSize = 960)
   const height = Math.max(1, Math.round(win.height * scale));
   if (width * height > MAX_WINDOW) return null;
   const alpha = alphaIndex(source.full.image);
-  const raw = await level.image.readRasters({
-    window: [win.col, win.row, win.col + win.width, win.row + win.height],
-    samples: alpha == null ? [0, 1, 2] : [0, 1, 2, alpha],
-    width,
-    height,
-    resampleMethod: "nearest",
-    interleave: false,
-  });
   const count = width * height;
-  const rgb: RgbPlanes = [toFloat(raw[0], count), toFloat(raw[1], count), toFloat(raw[2], count)];
-  const alphaPlane = alpha == null ? null : toFloat(raw[3], count);
+  const rgb: [Float32Array, Float32Array, Float32Array] = [new Float32Array(count), new Float32Array(count), new Float32Array(count)];
+  const alphaPlane = alpha == null ? null : new Float32Array(count);
+  // GeoTIFF.js decodes the input window before resizing. Bound that window
+  // even for a multi-gigabyte mosaic with no embedded overview.
+  const rows = Math.max(1, Math.floor(MAX_WINDOW / win.width * height / win.height));
+  for (let y = 0; y < height; y += rows) {
+    const end = Math.min(y + rows, height);
+    const top = win.row + Math.floor(y * win.height / height);
+    const bottom = win.row + Math.floor(end * win.height / height);
+    const raw = await level.image.readRasters({
+      window: [win.col, top, win.col + win.width, bottom],
+      samples: alpha == null ? [0, 1, 2] : [0, 1, 2, alpha],
+      width, height: end - y, resampleMethod: "nearest", interleave: false,
+    });
+    for (let band = 0; band < 3; band++) rgb[band].set(raw[band], y * width);
+    if (alphaPlane) alphaPlane.set(raw[3], y * width);
+  }
   const valid = rgbValidity(rgb, [source.nodata, source.nodata, source.nodata], null, alphaPlane, alpha != null);
   const gain = rgbScale(rgb, valid);
   const rgba = new Uint8Array(count * 4);
@@ -148,7 +154,7 @@ export async function previewRgb(source: OpenedRaster, box: BBox, maxSize = 960)
   return { rgba, width, height, corners: [topLeft, topRight, bottomRight, bottomLeft] };
 }
 
-async function imagesOf(blob: Blob, base: SourceImage | null) {
+async function imagesOf(blob: Blob) {
   let tiff;
   try {
     tiff = await fromBlob(blob);
@@ -161,15 +167,18 @@ async function imagesOf(blob: Blob, base: SourceImage | null) {
     const image = await tiff.getImage(i);
     const width = image.getWidth();
     const height = image.getHeight();
+    const base = images[0];
+    if (base && (image.getSamplesPerPixel() !== base.image.getSamplesPerPixel()
+      || width >= base.width || height >= base.height)) continue;
     let transform = affineOf(image);
     if ((!transform || transform.a === 0 || transform.e === 0) && base && width > 0 && height > 0) {
       const factorX = base.width / width;
       const factorY = base.height / height;
       transform = {
         a: base.transform.a * factorX,
-        b: base.transform.b * factorX,
+        b: base.transform.b * factorY,
         c: base.transform.c,
-        d: base.transform.d * factorY,
+        d: base.transform.d * factorX,
         e: base.transform.e * factorY,
         f: base.transform.f,
       };
@@ -300,12 +309,6 @@ function windowForImage(level: SourceImage, box: BBox): PixelWindow | null {
 
 function assertWindow(win: PixelWindow) {
   if (win.width * win.height > MAX_WINDOW) throw new PlotError("A plot window is too large to read. Use coarser imagery or a shorter search.");
-}
-
-function toFloat(values: ArrayLike<number>, count: number) {
-  const out = new Float64Array(count);
-  for (let i = 0; i < count; i++) out[i] = values[i];
-  return out;
 }
 
 function byte(value: number) {

@@ -19,11 +19,78 @@ try {
     assert.equal(await page.locator("footer strong").textContent(), "Jose Luis Landivar Scott");
     assert.match(await page.locator("footer").textContent(), /Texas A&M AgriLife Research/);
   }
+  const credits = page.locator("details.maplibregl-ctrl-attrib");
+  const toggle = credits.locator("summary");
+  await toggle.waitFor();
+  assert.equal(await credits.evaluate(el => el.open), false);
+  const legend = await page.locator(".map-legend").boundingBox();
+  const info = await toggle.boundingBox();
+  assert.ok(Math.abs(legend.y + legend.height / 2 - info.y - info.height / 2) < 2);
+  await toggle.click();
+  assert.equal(await credits.evaluate(el => el.open), true);
+  await toggle.click();
+  const custom = button("Custom");
+  assert.equal(await custom.getAttribute("aria-pressed"), "true");
+  // Inspect MapLibre from the browser test without adding a debug API to the app.
+  await page.evaluate(() => {
+    const el = document.querySelector(".map-root.maplibregl-map");
+    const key = Object.keys(el).find(name => name.startsWith("__reactFiber$"));
+    for (let fiber = el[key]; fiber; fiber = fiber.return) {
+      for (let hook = fiber.memoizedState; hook; hook = hook.next) {
+        const map = hook.memoizedState?.current;
+        if (typeof map?.getLayer === "function") {
+          window.testMap = map;
+          return;
+        }
+      }
+    }
+    throw new Error("Map did not mount");
+  });
+  const upload = (label, path) => page.getByLabel(label, { exact: true }).setInputFiles("public/sample/" + path);
+  const waitForMosaic = () => page.waitForFunction(() =>
+    window.testMap.getLayer("ortho") && window.testMap.isSourceLoaded("ortho") && window.testMap.getZoom() > 15);
+  const waitForPlots = () => page.waitForFunction(() => window.testMap.getLayer("plots-line")
+    && window.testMap.queryRenderedFeatures({ layers: ["plots-line"] }).length > 0);
+  await upload("Plots", "plots.geojson");
+  await waitForPlots();
+  await upload("RGB mosaic", "mosaic.tif");
+  await waitForMosaic();
+  assert.equal(await button("CSV").count(), 0);
+  await button("Clear").click();
+  await page.waitForFunction(() => !window.testMap.getSource("ortho"));
+  await upload("RGB mosaic", "mosaic.tif");
+  await waitForMosaic();
+  await upload("Plots", "plots.geojson");
+  await waitForPlots();
+  await button("Clear").click();
+  const style = button("Map style");
+  await style.click();
+  await page.getByRole("menuitemradio", { name: "None" }).click();
   await button("Load sample field").click();
   await page.getByText("mosaic.tif", { exact: true }).waitFor();
+  await style.click();
+  assert.equal(await page.getByRole("menuitemradio", { name: "Satellite", checked: true }).count(), 1);
+  await style.click();
+  await page.getByText("Suggested from your files. Review or edit before measuring.", { exact: true }).waitFor();
+  assert.equal(await custom.getAttribute("aria-pressed"), "true");
+  const settings = page.locator(".field input");
+  const values = () => settings.evaluateAll(list => list.map(el => el.value));
+  assert.deepEqual(await values(), ["0.12", "0.4", "4.8", "", "0.1", "0.03", "0.01"]);
+  await settings.first().fill("0.08");
+  await upload("Canopy height model", "height.tif");
+  await page.getByText("Manual edits kept. Select Custom again to restore suggestions.").waitFor();
+  assert.equal(await settings.first().inputValue(), "0.08");
+  await custom.click();
+  assert.equal(await settings.first().inputValue(), "0.12");
+  await button("Rice").click();
+  assert.equal(await settings.first().inputValue(), "0.3");
+  await button("Peanut").click();
+  assert.deepEqual((await values()).slice(0, 3), ["0.05", "1", "7"]);
   const run = button("Measure");
   await run.click();
   await button("Cancel").click();
+  await waitForPlots();
+  await waitForMosaic();
   assert.equal(await button("CSV").count(), 0);
   await run.click();
   await button("CSV").waitFor();
@@ -48,6 +115,7 @@ try {
   assert.equal(await button("CSV").count(), 0);
   await button("Clear").click();
   await button("Load sample field").waitFor();
+  assert.equal(await custom.getAttribute("aria-pressed"), "true");
   for (const width of [820, 375]) {
     await page.setViewportSize({ width, height: 760 });
     const sheet = await page.locator(".results-sheet").boundingBox();

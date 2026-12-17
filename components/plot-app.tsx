@@ -12,8 +12,10 @@ import { Button } from "@/components/ui/button";
 import { fileStem, csvText, geojsonText, rowsFrom, shapefileZip, xlsxBlob } from "@/lib/export";
 import { FLAG_LABEL } from "@/lib/i18n";
 import { mapGeom, type Geom, type Position } from "@/lib/geometry";
-import { assertParams, type MeasureParams } from "@/lib/measure";
+import type { SuggestInput, Suggestion } from "@/lib/suggest";
+import { assertParams, PEANUT_PARAMS, RICE_PARAMS, type MeasureParams } from "@/lib/measure";
 import { loadBoundary, propertyNames } from "@/lib/plots";
+import type { RgbPreview } from "@/lib/raster";
 import type { ResultPlot, RunResult } from "@/lib/run";
 
 type PairSlot = {
@@ -32,17 +34,47 @@ export function PlotApp() {
   useDocumentLanguage();
   const [pairs, setPairs] = useState<PairSlot[]>([{ key: 1, rgb: null, chm: null }]);
   const [boundary, setBoundary] = useState<File | null>(null);
+  const [outlines, setOutlines] = useState<GeoJSON.FeatureCollection>(emptyCollection);
+  const [previewKey, setPreviewKey] = useState<number | null>(null);
   const [plotCount, setPlotCount] = useState<number | null>(null);
   const [fields, setFields] = useState<string[]>([]);
   const [idField, setIdField] = useState("");
   const [fieldName, setFieldName] = useState("");
-  const [preset, setPreset] = useState<Preset>("peanut");
-  const [minHeight, setMinHeight] = useState("0.05");
-  const [buffer, setBuffer] = useState("1");
-  const [searchLength, setSearchLength] = useState("7");
-  const [seedInset, setSeedInset] = useState("0.1");
-  const [bridge, setBridge] = useState("0.03");
-  const [minComponent, setMinComponent] = useState("0.01");
+  const [preset, setPreset] = useState<Preset>("custom");
+  const [overrides, setOverrides] = useState<Partial<Record<keyof MeasureParams, string>>>({});
+  const input = useMemo<SuggestInput | null>(() => {
+    if (!boundary || !plotCount) return null;
+    const complete = pairs.flatMap(({ rgb, chm }) => rgb && chm ? [{ name: rgb.name, rgb, chm }] : []);
+    return complete.length ? { boundary, pairs: complete } : null;
+  }, [boundary, plotCount, pairs]);
+  const [estimate, setEstimate] = useState<{ input: SuggestInput; value: Suggestion | null } | null>(null);
+  const suggestion = estimate?.input === input ? estimate?.value : undefined;
+  const estimating = preset === "custom" && input !== null && suggestion === undefined;
+  const settings = preset === "rice" ? RICE_PARAMS : preset === "peanut" ? PEANUT_PARAMS : suggestion?.params ?? PEANUT_PARAMS;
+  const field = (key: keyof MeasureParams) => overrides[key] ?? String(settings[key]);
+
+  useEffect(() => {
+    if (!input || !estimating) return;
+    let worker: Worker | undefined;
+    let active = true;
+    const finish = (value: Suggestion | null) => {
+      if (active) setEstimate({ input, value });
+      worker?.terminate();
+    };
+    try {
+      worker = new Worker(new URL("../workers/suggest.worker.ts", import.meta.url));
+      worker.onmessage = (event: MessageEvent<Suggestion | null>) => finish(event.data);
+      worker.onerror = worker.onmessageerror = () => finish(null);
+      worker.postMessage(input);
+    } catch {
+      queueMicrotask(() => finish(null));
+    }
+    return () => {
+      active = false;
+      worker?.terminate();
+    };
+  }, [input, estimating]);
+
   const [includeLines, setIncludeLines] = useState(true);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<{ pct: number; template: string; values: Record<string, string | number> } | null>(null);
@@ -72,10 +104,10 @@ export function PlotApp() {
       const [plots, mosaic, heights] = await Promise.all([
         sampleFile("plots.geojson"), sampleFile("mosaic.tif"), sampleFile("height.tif"),
       ]);
-      setBasemap("none");
+      setBasemap("satellite");
       await chooseBoundary(plots);
       setPairs([{ key: nextKey.current++, rgb: mosaic, chm: heights }]);
-      applyPreset("peanut");
+      applyPreset("custom");
     } catch {
       toast.error(t("Could not load the sample."));
     } finally {
@@ -85,6 +117,7 @@ export function PlotApp() {
 
   async function chooseBoundary(file: File | null) {
     setBoundary(file);
+    setOutlines(emptyCollection());
     setResult(null);
     setPlotCount(null);
     setFields([]);
@@ -95,6 +128,26 @@ export function PlotApp() {
       const loaded = await loadBoundary(file.name, await file.arrayBuffer());
       setPlotCount(loaded.features.length);
       setFields(propertyNames(loaded.features));
+      if (loaded.crs.proj4) {
+        try {
+          const converter = proj4(loaded.crs.proj4, "WGS84");
+          setOutlines({
+            type: "FeatureCollection",
+            features: loaded.features.map(({ geometry }, index) => ({
+              type: "Feature",
+              properties: { id: String(index), selected: 0, flagged: 0 },
+              geometry: mapGeom(geometry, position => {
+                const [x, y] = converter.forward(position);
+                if (!Number.isFinite(x + y)) throw new Error("Invalid plot coordinates");
+                return [x, y];
+              }),
+            })),
+          });
+        } catch {
+          // A projection unavailable for display may still work for measurement.
+          setOutlines(emptyCollection());
+        }
+      }
     } catch (error) {
       setBoundary(null);
       toast.error(t(error instanceof Error ? error.message : "The run failed."));
@@ -106,23 +159,15 @@ export function PlotApp() {
   function applyPreset(next: Preset) {
     setResult(null);
     setPreset(next);
-    if (next === "rice") {
-      setMinHeight("0.30");
-      setBuffer("0.5");
-      setSearchLength("7");
-    }
-    if (next === "peanut") {
-      setMinHeight("0.05");
-      setBuffer("1");
-      setSearchLength("7");
-    }
+    setOverrides({});
   }
 
-  function editSetting(which: "height" | "buffer" | "search", value: string) {
+  function editSetting(key: keyof MeasureParams, value: string) {
+    // Keep the other displayed values stable when editing a fixed preset.
+    const previous = preset === "custom" ? overrides :
+      Object.fromEntries(Object.entries(settings).map(([name, number]) => [name, String(number)]));
+    setOverrides({ ...previous, [key]: value });
     setPreset("custom");
-    if (which === "height") setMinHeight(value);
-    if (which === "buffer") setBuffer(value);
-    if (which === "search") setSearchLength(value);
   }
 
   async function run() {
@@ -131,7 +176,8 @@ export function PlotApp() {
       toast.error(t(boundary ? "Each pair needs an RGB mosaic and a canopy height model." : "Choose plots and one RGB mosaic with a canopy height model."));
       return;
     }
-    const params = readParams(minHeight, buffer, searchLength, seedInset, bridge, minComponent);
+    const params = { ...settings };
+    for (const key of Object.keys(overrides) as (keyof MeasureParams)[]) params[key] = parseDecimal(field(key));
     try {
       assertParams(params);
     } catch (error) {
@@ -196,14 +242,15 @@ export function PlotApp() {
     workerRef.current?.terminate();
     setPairs([{ key: nextKey.current++, rgb: null, chm: null }]);
     setBoundary(null);
+    setOutlines(emptyCollection());
+    setPreviewKey(null);
     setPlotCount(null);
     setFields([]);
     setIdField("");
     setFieldName("");
-    applyPreset("peanut");
-    setSeedInset("0.1");
-    setBridge("0.03");
-    setMinComponent("0.01");
+    applyPreset("custom");
+    setEstimate(null);
+    setPreview(null);
     setIncludeLines(true);
     setRunning(false);
     setProgress(null);
@@ -218,13 +265,42 @@ export function PlotApp() {
   }, [result, pairFilter]);
 
   const mapData = useMemo(() => projectResult(result, visible, selected), [result, visible, selected]);
-  const image = useMemo(() => previewUrl(result, pairFilter), [result, pairFilter]);
+  const mosaics = pairs.filter(pair => pair.rgb);
+  const active = result && pairFilter !== "all" ? mosaics[pairFilter]
+    : mosaics.find(pair => pair.key === previewKey) ?? mosaics[0];
+  const file = active?.rgb ?? null;
+  const [preview, setPreview] = useState<{ file: File; image: MapImage | null } | null>(null);
+  const image = preview?.file === file ? preview?.image ?? null : null;
+  useEffect(() => {
+    if (!file) return;
+    let worker: Worker | undefined;
+    let current = true;
+    const finish = (image: MapImage | null) => {
+      if (current) setPreview({ file, image });
+      worker?.terminate();
+    };
+    try {
+      worker = new Worker(new URL("../workers/preview.worker.ts", import.meta.url));
+      worker.onmessage = ({ data }: MessageEvent<RgbPreview | null>) => {
+        try { finish(data ? previewUrl(data) : null); } catch { finish(null); }
+      };
+      worker.onerror = worker.onmessageerror = () => finish(null);
+      worker.postMessage(file);
+    } catch {
+      queueMicrotask(() => finish(null));
+    }
+    return () => {
+      current = false;
+      worker?.terminate();
+    };
+  }, [file]);
 
   const mapNote = result && !mapData.ok ? "This coordinate system cannot be shown on the map. Downloads keep the mosaic coordinates." : null;
 
   const lengths = visible.map((plot) => plot.lengthM).filter((value): value is number => value != null);
   const median = lengths.length ? quantile(lengths, 0.5) : null;
-  const fitKey = result ? `${pairFilter}:${visible.length}:${result.plots.length}` : "";
+  const fitKey = result ? `result:${pairFilter}:${visible.length}`
+    : outlines.features.length ? "boundary" : image ? "mosaic" : "";
 
   async function download(kind: "csv" | "xlsx" | "geojson" | "shp") {
     if (!result) return;
@@ -239,7 +315,7 @@ export function PlotApp() {
   return (
     <main className="relative h-dvh">
       <Toaster theme="light" position="top-center" />
-      <MapCanvas basemap={basemap} plots={mapData.plots} canopy={mapData.canopy} lines={mapData.lines} image={image} fitKey={fitKey} zoom={zoom} onSelect={setSelected} />
+      <MapCanvas basemap={basemap} plots={result ? mapData.plots : outlines} canopy={mapData.canopy} lines={mapData.lines} image={image} fitKey={fitKey} zoom={zoom} onSelect={setSelected} />
       <div className="map-chrome">
         <div className="brand-bar glass pointer-events-auto flex items-center gap-2 pl-4 pr-2 py-2">
           <div className="min-w-0">
@@ -309,10 +385,19 @@ export function PlotApp() {
             </div>
             <div className="flex flex-col gap-2 border-t border-black/5 px-4 py-3">
               <h2 className="text-sm font-medium">{t("Imagery")}</h2>
+              {file && !image && <p role="status" className="text-xs text-muted">
+                {preview?.file === file ? t("Mosaic preview unavailable. Check the file and its coordinates.") : t("Loading mosaic preview…")}
+              </p>}
+              {plotCount && !outlines.features.length ? <p className="text-xs text-muted">{t("Cannot display the plot coordinates.")}</p> : null}
               {pairs.map((pair, index) => (
                 <div key={pair.key} className="rounded-2xl bg-black/[0.03] px-3 py-2">
                   <div className="flex items-center justify-between text-xs text-muted">
                     <span>{fillText("Pair {k}", { k: index + 1 })}</span>
+                    {pair.rgb && mosaics.length > 1 && !result && (
+                      <button type="button" aria-pressed={active === pair} className="text-blue aria-pressed:font-semibold" onClick={() => setPreviewKey(pair.key)}>
+                        {t("Preview")}
+                      </button>
+                    )}
                     {pairs.length > 1 ? (
                       <button type="button" className="text-blue" onClick={() => { setResult(null); setPairs((current) => current.filter((item) => item.key !== pair.key)); }}>
                         {t("Remove")}
@@ -336,9 +421,9 @@ export function PlotApp() {
               <div className="flex flex-wrap gap-2" role="group" aria-label={t("Preset")}>
                 {(
                   [
+                    ["custom", "Custom"],
                     ["rice", "Rice"],
                     ["peanut", "Peanut"],
-                    ["custom", "Custom"],
                   ] as const
                 ).map(([id, label]) => (
                   <Button key={id} size="sm" variant={preset === id ? "primary" : "secondary"} aria-pressed={preset === id} onClick={() => applyPreset(id)}>
@@ -346,10 +431,20 @@ export function PlotApp() {
                   </Button>
                 ))}
               </div>
+              {preset === "custom" && (
+                <p role="status" className="text-xs text-muted">
+                  {!input ? t("Add plots and both images to suggest settings.")
+                    : estimating ? t("Sampling plots and canopy heights…")
+                    : suggestion === null ? t("Could not estimate settings. Review the values before measuring.")
+                    : !suggestion?.heightEstimated && overrides.minHeightM === undefined ? t("Too few green pixels with valid heights. Check the 0.05 m default.")
+                    : Object.keys(overrides).length ? t("Manual edits kept. Select Custom again to restore suggestions.")
+                    : t("Suggested from your files. Review or edit before measuring.")}
+                </p>
+              )}
               <div className="grid grid-cols-2 gap-2">
-                <NumberField label={t("Minimum height (m)")} hint={t("Pixels at or above this height are kept.")} value={minHeight} onChange={(value) => editSetting("height", value)} />
-                <NumberField label={t("Buffer (m)")} hint={t("Extra distance around each plot before the length search.")} value={buffer} onChange={(value) => editSetting("buffer", value)} />
-                <NumberField label={t("Search length (m)")} hint={t("Long-axis distance centered on the plot.")} value={searchLength} onChange={(value) => editSetting("search", value)} />
+                <NumberField label={t("Minimum height (m)")} hint={t("Pixels at or above this height are kept.")} value={field("minHeightM")} onChange={(value) => editSetting("minHeightM", value)} />
+                <NumberField label={t("Buffer (m)")} hint={t("Extra distance around each plot before the length search.")} value={field("bufferM")} onChange={(value) => editSetting("bufferM", value)} />
+                <NumberField label={t("Search length (m)")} hint={t("Long-axis distance centered on the plot.")} value={field("searchLengthM")} onChange={(value) => editSetting("searchLengthM", value)} />
                 <label className="field col-span-2">
                   <span>{t("Field name")}</span>
                   <input value={fieldName} maxLength={80} onChange={(event) => setFieldName(event.target.value)} />
@@ -359,9 +454,9 @@ export function PlotApp() {
               <details className="rounded-2xl bg-black/[0.03] px-3 py-2 text-sm">
                 <summary className="cursor-pointer">{t("Advanced")}</summary>
                 <div className="mt-2 grid grid-cols-2 gap-2">
-                  <NumberField label={t("Seed inset (m)")} hint={t("How far inside the plot the seed sits.")} value={seedInset} onChange={setSeedInset} />
-                  <NumberField label={t("Bridge radius (m)")} hint={t("Joins nearby canopy pixels for grouping only.")} value={bridge} onChange={setBridge} />
-                  <NumberField label={t("Minimum component (m²)")} hint={t("Drops pieces smaller than this area.")} value={minComponent} onChange={setMinComponent} />
+                  <NumberField label={t("Seed inset (m)")} hint={t("How far inside the plot the seed sits.")} value={field("seedInsetM")} onChange={(value) => editSetting("seedInsetM", value)} />
+                  <NumberField label={t("Bridge radius (m)")} hint={t("Joins nearby canopy pixels for grouping only.")} value={field("bridgeRadiusM")} onChange={(value) => editSetting("bridgeRadiusM", value)} />
+                  <NumberField label={t("Minimum component (m²)")} hint={t("Drops pieces smaller than this area.")} value={field("minComponentM2")} onChange={(value) => editSetting("minComponentM2", value)} />
                 </div>
               </details>
             </div>
@@ -372,7 +467,7 @@ export function PlotApp() {
                 {t("Include length lines")}
               </label>
               <div className="flex gap-2">
-                <Button variant={running ? "secondary" : "primary"} className="flex-1" disabled={loading} onClick={running ? stopRun : run}>
+                <Button variant={running ? "secondary" : "primary"} className="flex-1" disabled={loading || estimating} onClick={running ? stopRun : run}>
                   {running ? t("Cancel") : t("Measure")}
                 </Button>
                 <Button disabled={loading || running} onClick={clearAll}>{t("Clear")}</Button>
@@ -395,14 +490,14 @@ export function PlotApp() {
                 {median != null ? <span className="text-xs text-muted">{fillText("Median length {m} m", { m: median.toFixed(2) })}</span> : null}
               </div>
               {mapNote ? <p className="mb-2 text-xs text-muted">{t(mapNote)}</p> : null}
-              {result && result.previews.length > 1 ? (
+              {result && mosaics.length > 1 ? (
                 <label className="field mb-2">
                   <span>{t("Mosaic")}</span>
                   <select value={String(pairFilter)} onChange={(event) => setPairFilter(event.target.value === "all" ? "all" : Number(event.target.value))}>
                     <option value="all">{t("All pairs")}</option>
-                    {result.previews.map((preview) => (
-                      <option key={preview.pair} value={preview.pair}>
-                        {preview.name}
+                    {mosaics.map((pair, index) => (
+                      <option key={pair.key} value={index}>
+                        {pair.rgb?.name}
                       </option>
                     ))}
                   </select>
@@ -460,7 +555,7 @@ export function PlotApp() {
           </div>
         </section>
       </div>
-      <div className="pointer-events-none absolute bottom-14 left-14 z-20 hidden items-center gap-3 rounded-full bg-white/90 px-3 py-1.5 text-xs text-ink shadow min-[950px]:flex">
+      <div className="map-legend pointer-events-none absolute z-20 items-center rounded-full bg-white/90 px-3 text-xs text-ink shadow">
         <span>{t("Plots")}</span>
         <span className="h-0 w-6 border-t border-dashed border-ink" />
         <span className="text-[#c8960a]">{t("Canopy")}</span>
@@ -479,6 +574,7 @@ export function PlotApp() {
               <li>{t("Area is the canopy pixel count times the pixel area. Cover is the vegetation share of the usable pixels.")}</li>
               <li>{t("The mosaic must use a projected CRS in metres. A geographic mosaic is refused.")}</li>
               <li>{t("A height model in another CRS is sampled onto the mosaic grid.")}</li>
+              <li>{t("Custom uses plot dimensions, pixel size and sampled heights of green pixels. It suggests one set of values for all pairs.")}</li>
               <li>{t("Rice is 0.30 m height, 0.5 m buffer, and 7 m search. Peanut is 0.05 m, 1 m, and 7 m.")}</li>
               <li>{t("No canopy means nothing passed the filters.")}</li>
               <li>{t("May be clipped means the canopy reaches the end of the search.")}</li>
@@ -493,6 +589,7 @@ export function PlotApp() {
   );
 
   function updatePair(key: number, patch: Partial<PairSlot>) {
+    if (patch.rgb) setPreviewKey(key);
     setPairs((current) => current.map((pair) => (pair.key === key ? { ...pair, ...patch } : pair)));
     setResult(null);
   }
@@ -530,17 +627,6 @@ function NumberField({ label, hint, value, onChange }: { label: string; hint: st
       <span>{hint}</span>
     </label>
   );
-}
-
-function readParams(minHeight: string, buffer: string, searchLength: string, seedInset: string, bridge: string, minComponent: string): MeasureParams {
-  return {
-    minHeightM: parseDecimal(minHeight),
-    bufferM: parseDecimal(buffer),
-    searchLengthM: parseDecimal(searchLength),
-    seedInsetM: parseDecimal(seedInset),
-    bridgeRadiusM: parseDecimal(bridge),
-    minComponentM2: parseDecimal(minComponent),
-  };
 }
 
 function parseDecimal(value: string) {
@@ -605,10 +691,7 @@ function projectResult(result: RunResult | null, plots: ResultPlot[], selected: 
   }
 }
 
-function previewUrl(result: RunResult | null, pairFilter: "all" | number): MapImage | null {
-  if (!result) return null;
-  const preview = result.previews.find((item) => item.pair === (pairFilter === "all" ? result.previews[0]?.pair : pairFilter)) ?? result.previews[0];
-  if (!preview) return null;
+function previewUrl(preview: RgbPreview): MapImage | null {
   const canvas = document.createElement("canvas");
   canvas.width = preview.width;
   canvas.height = preview.height;

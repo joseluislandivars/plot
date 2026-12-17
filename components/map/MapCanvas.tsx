@@ -86,6 +86,13 @@ export function MapCanvas({ basemap, plots, canopy, lines, image, fitKey, zoom, 
       map.getCanvas().style.cursor = "";
     });
     map.on("style.load", () => applyData(map, dataRef.current));
+    // Set compact mode before style data arrives so MapLibre leaves the details closed.
+    const credits = map.getContainer().querySelector<HTMLDetailsElement>(".maplibregl-ctrl-attrib");
+    if (credits) {
+      credits.classList.add("maplibregl-compact");
+      credits.classList.remove("maplibregl-compact-show");
+      credits.open = false;
+    }
     mapRef.current = map;
     return () => {
       map.remove();
@@ -94,6 +101,13 @@ export function MapCanvas({ basemap, plots, canopy, lines, image, fitKey, zoom, 
     // The map is created once. Basemap changes are handled below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const creditsLabel = t("Map credits");
+  useEffect(() => {
+    const button = mapRef.current?.getContainer().querySelector(".maplibregl-ctrl-attrib-button");
+    button?.setAttribute("aria-label", creditsLabel);
+    button?.setAttribute("title", creditsLabel);
+  }, [creditsLabel]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -118,7 +132,7 @@ export function MapCanvas({ basemap, plots, canopy, lines, image, fitKey, zoom, 
         syncImage(map, image);
       }
       if (!fitKey || fitted.current === fitKey) return;
-      const bounds = boundsOf(plots);
+      const bounds = boundsOf(plots, image);
       if (!bounds) return;
       fitted.current = fitKey;
       map.fitBounds(bounds, {
@@ -197,7 +211,7 @@ function applyData(
 function syncImage(map: maplibregl.Map, image: MapImage | null) {
   const current = map.getSource<maplibregl.ImageSource>("ortho");
   const spec = current?.serialize();
-  if (image && spec?.type === "image" && spec.url === image.url) return;
+  if (image && spec?.type === "image" && spec.url === image.url && JSON.stringify(spec.coordinates) === JSON.stringify(image.coordinates)) return;
   if (map.getLayer("ortho")) map.removeLayer("ortho");
   if (map.getSource("ortho")) map.removeSource("ortho");
   if (!image) return;
@@ -206,8 +220,8 @@ function syncImage(map: maplibregl.Map, image: MapImage | null) {
   map.addLayer({ id: "ortho", type: "raster", source: "ortho" }, before);
 }
 
-function boundsOf(data: GeoJSON.FeatureCollection | null): [[number, number], [number, number]] | null {
-  if (!data?.features.length) return null;
+function boundsOf(data: GeoJSON.FeatureCollection | null, image: MapImage | null): [[number, number], [number, number]] | null {
+  if (!data?.features.length && !image) return null;
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -223,7 +237,8 @@ function boundsOf(data: GeoJSON.FeatureCollection | null): [[number, number], [n
     }
     coords.forEach(visit);
   };
-  for (const feature of data.features) visit(feature.geometry && "coordinates" in feature.geometry ? feature.geometry.coordinates : null);
+  if (!data?.features.length) visit(image?.coordinates);
+  for (const feature of data?.features ?? []) visit(feature.geometry && "coordinates" in feature.geometry ? feature.geometry.coordinates : null);
   if (!Number.isFinite(minX)) return null;
   return [
     [minX, minY],

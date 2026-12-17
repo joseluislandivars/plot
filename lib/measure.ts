@@ -1,7 +1,7 @@
 import { bboxHits, mapFromPixel, pixelArea, rasterBounds, windowForBounds, type Affine, type BBox, type PixelWindow } from "@/lib/affine";
 import { axisOf, axisPoint, extentRect, projectExtent, setSearchLength, type Axis } from "@/lib/axis";
 import { bridgeStructure } from "@/lib/bridge";
-import { canopeoMask } from "@/lib/canopeo";
+import { canopeoMask, type RgbPlanes } from "@/lib/canopeo";
 import { PlotError } from "@/lib/errors";
 import { geodesicMetres } from "@/lib/geodesic";
 import {
@@ -83,7 +83,7 @@ export type WindowData = {
   width: number;
   height: number;
   transform: Affine;
-  rgb: [Float64Array, Float64Array, Float64Array];
+  rgb: RgbPlanes;
   valid: Uint8Array;
   chm: Float64Array;
 };
@@ -286,13 +286,15 @@ function measureWindow(
 function pixelCorners(mask: Uint8Array, width: number, height: number, transform: Affine): Position[] {
   const points: Position[] = [];
   for (let row = 0; row < height; row++) {
-    for (let col = 0; col < width; col++) {
-      if (!mask[row * width + col]) continue;
-      points.push(mapFromPixel(transform, col, row));
-      points.push(mapFromPixel(transform, col + 1, row));
-      points.push(mapFromPixel(transform, col + 1, row + 1));
-      points.push(mapFromPixel(transform, col, row + 1));
-    }
+    // Projecting an affine row is linear. Only its extreme pixels can
+    // contribute extrema, even when there are holes in the mask.
+    let left = 0;
+    let right = width - 1;
+    while (left < width && !mask[row * width + left]) left++;
+    if (left === width) continue;
+    while (right > left && !mask[row * width + right]) right--;
+    points.push(mapFromPixel(transform, left, row), mapFromPixel(transform, right + 1, row),
+      mapFromPixel(transform, right + 1, row + 1), mapFromPixel(transform, left, row + 1));
   }
   return points;
 }

@@ -1,10 +1,10 @@
 import proj4 from "proj4";
-import { bboxOf, mapGeom, type Position } from "@/lib/geometry";
+import { mapGeom } from "@/lib/geometry";
 import { mosaicCrsError, sameCrs, type Crs } from "@/lib/crs";
 import { PlotError } from "@/lib/errors";
 import { measurePlots, type MeasureParams, type MeasuredPlot, type PlotInput, type RasterView } from "@/lib/measure";
 import { identifyPlots, loadBoundary, positiveInt } from "@/lib/plots";
-import { openRaster, previewRgb, readChmOnGrid, readRgbWindow, type OpenedRaster, type RgbPreview } from "@/lib/raster";
+import { openRaster, readChmOnGrid, readRgbWindow, type OpenedRaster } from "@/lib/raster";
 
 export type PairInput = {
   name: string;
@@ -23,12 +23,9 @@ export type RunInput = {
 
 export type ResultPlot = MeasuredPlot & { field: string; mosaic: string; pair: number };
 
-export type RunPreview = { pair: number; name: string; rgba: Uint8Array; width: number; height: number; corners: [Position, Position, Position, Position] };
-
 export type RunResult = {
   crs: Crs;
   plots: ResultPlot[];
-  previews: RunPreview[];
 };
 
 export async function runMeasurement(input: RunInput, onProgress: (pct: number, template: string, values: Record<string, string | number>) => void) {
@@ -40,7 +37,6 @@ export async function runMeasurement(input: RunInput, onProgress: (pct: number, 
   const ids = identifyPlots(boundary.features, input.idField);
   const plots = boundary.features.map((feature, index) => ({ feature, id: ids[index] }));
   const results: ResultPlot[] = [];
-  const previews: RunPreview[] = [];
   let crs: Crs | null = null;
 
   for (let pairIndex = 0; pairIndex < input.pairs.length; pairIndex++) {
@@ -84,7 +80,7 @@ export async function runMeasurement(input: RunInput, onProgress: (pct: number, 
       },
     };
     const measured = await measurePlots(projected, view, input.params, toLonLat, (done, total) => {
-      onProgress(base + share * (0.2 + 0.7 * (done / total)), "Pair {k} of {pairs}, plot {i} of {n}", {
+      onProgress(base + share * (0.2 + 0.8 * (done / total)), "Pair {k} of {pairs}, plot {i} of {n}", {
         k: pairIndex + 1,
         pairs: input.pairs.length,
         i: done,
@@ -93,25 +89,12 @@ export async function runMeasurement(input: RunInput, onProgress: (pct: number, 
     });
     for (const plot of measured) results.push({ ...plot, field, mosaic: pair.name, pair: pairIndex });
     crs = rgb.crs;
-    try {
-      const boxes = projected.map((plot) => bboxOf(plot.geometry));
-      if (boxes.length) {
-        const box = boxes.reduce(
-          (acc, item) => [Math.min(acc[0], item[0]), Math.min(acc[1], item[1]), Math.max(acc[2], item[2]), Math.max(acc[3], item[3])] as [number, number, number, number],
-          [Infinity, Infinity, -Infinity, -Infinity] as [number, number, number, number],
-        );
-        const preview = await previewRgb(rgb, box);
-        if (preview) previews.push(projectedPreview(preview, pairIndex, pair.name, toLonLat));
-      }
-    } catch (error) {
-      if (error instanceof PlotError) throw error;
-    }
   }
   if (!crs) throw new PlotError("The run failed.");
-  return { crs, plots: results, previews };
+  return { crs, plots: results };
 }
 
-function projectToChm(rgb: OpenedRaster, chm: OpenedRaster) {
+export function projectToChm(rgb: OpenedRaster, chm: OpenedRaster) {
   if (sameCrs(rgb.crs, chm.crs)) return null;
   if (!rgb.crs.proj4 || !chm.crs.proj4) {
     throw new PlotError("The canopy height model could not be aligned to the mosaic. Use the same CRS or a CRS this app can reproject.");
@@ -123,7 +106,7 @@ function projectToChm(rgb: OpenedRaster, chm: OpenedRaster) {
   };
 }
 
-function reproject(geometry: PlotInput["geometry"], from: string, to: string) {
+export function reproject(geometry: PlotInput["geometry"], from: string, to: string) {
   const converter = proj4(from, to);
   return mapGeom(geometry, (position) => {
     const out = converter.forward(position);
@@ -139,18 +122,7 @@ function lonLat(proj: string) {
   };
 }
 
-function projectedPreview(preview: RgbPreview, pair: number, name: string, toLonLat: (x: number, y: number) => [number, number]): RunPreview {
-  return {
-    pair,
-    name,
-    rgba: preview.rgba,
-    width: preview.width,
-    height: preview.height,
-    corners: preview.corners.map((corner) => toLonLat(corner[0], corner[1])) as [Position, Position, Position, Position],
-  };
-}
-
-function requiredProj(crs: Crs) {
+export function requiredProj(crs: Crs) {
   if (!crs.proj4) throw new PlotError("This coordinate system cannot be used. Use a projected CRS in metres.");
   return crs.proj4;
 }
