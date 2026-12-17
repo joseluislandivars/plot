@@ -453,6 +453,10 @@ export function PlotApp() {
                 </div>
               ) : null}
             </div>
+          <footer className="border-t border-black/5 px-4 py-3 text-xs leading-5 text-muted">
+            {t("Developed by")} <strong>Jose Luis Landivar Scott</strong>.{" "}
+            {t("Plot is a personal project and is not affiliated with or endorsed by Texas A&M AgriLife Research.")}
+          </footer>
           </div>
         </section>
       </div>
@@ -481,8 +485,6 @@ export function PlotApp() {
               <li>{t("Low valid data means less than half of the search has usable pixels.")}</li>
               <li>{t("Outside the mosaic means the search missed the image.")}</li>
             </ul>
-            <p className="mt-3 text-sm text-muted">{t("Developed by Jose Luis Landivar Scott.")}</p>
-            <p className="text-sm text-muted">{t("Personal project. Not an official Texas A&M AgriLife Research product.")}</p>
             <Button className="mt-4" onClick={() => setHelpOpen(false)}>{t("Close")}</Button>
           </div>
         </div>

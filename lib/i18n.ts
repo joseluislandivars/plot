@@ -25,6 +25,8 @@ export function subscribeLocale(listener: () => void) {
 
 /** English source text to Latin American Spanish. The product name stays Plot. */
 export const ES: Record<string, string> = {
+  "Developed by": "Desarrollado por",
+  "Plot is a personal project and is not affiliated with or endorsed by Texas A&M AgriLife Research.": "Plot es un proyecto personal y no está afiliado ni respaldado por Texas A&M AgriLife Research.",
   "Map unavailable. Measurements and downloads still work.": "Mapa no disponible. Puedes medir y descargar los resultados.",
   "Running locally": "Ejecución local",
   "Large files? Run locally": "¿Archivos grandes? Ejecuta la aplicación localmente",
@@ -121,8 +123,6 @@ export const ES: Record<string, string> = {
   "May be clipped means the canopy reaches the end of the search.": "Posible recorte quiere decir que el dosel llega al final de la búsqueda.",
   "Low valid data means less than half of the search has usable pixels.": "Pocos datos válidos quiere decir que menos de la mitad de la búsqueda tiene píxeles útiles.",
   "Outside the mosaic means the search missed the image.": "Fuera del mosaico quiere decir que la búsqueda no tocó la imagen.",
-  "Personal project. Not an official Texas A&M AgriLife Research product.":
-    "Proyecto personal. No es un producto oficial de Texas A&M AgriLife Research.",
   "Developed by Jose Luis Landivar Scott.": "Desarrollado por Jose Luis Landivar Scott.",
   "Median length {m} m": "Largo mediano {m} m",
   "Opening the files": "Abriendo los archivos",
@@ -180,6 +180,8 @@ export const ES: Record<string, string> = {
 };
 
 export const PT: Record<string, string> = {
+  "Developed by": "Desenvolvido por",
+  "Plot is a personal project and is not affiliated with or endorsed by Texas A&M AgriLife Research.": "Plot é um projeto pessoal e não é afiliado nem endossado pela Texas A&M AgriLife Research.",
   "Map unavailable. Measurements and downloads still work.": "Mapa indisponível. Ainda é possível medir e baixar os resultados.",
   "Language": "Idioma",
   "Measure canopy length, width, area, and cover.": "Meça comprimento, largura, área e cobertura do dossel.",
@@ -256,7 +258,6 @@ export const PT: Record<string, string> = {
   "May be clipped means the canopy reaches the end of the search.": "Possível corte indica que o dossel chegou ao fim da busca.",
   "Low valid data means less than half of the search has usable pixels.": "Poucos dados válidos indica que menos da metade da área de busca tem pixels válidos.",
   "Outside the mosaic means the search missed the image.": "Fora do mosaico indica que a busca não alcançou a imagem.",
-  "Personal project. Not an official Texas A&M AgriLife Research product.": "Projeto pessoal sem vínculo oficial com a Texas A&M AgriLife Research.",
   "Developed by Jose Luis Landivar Scott.": "Desenvolvido por Jose Luis Landivar Scott.",
   "Median length {m} m": "Comprimento mediano de {m} m",
   "Opening the files": "Abrindo arquivos",
