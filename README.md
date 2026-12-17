@@ -20,6 +20,13 @@ In the local app, choose **Load sample field → Measure**. The chart shows the 
 
 ![Four simulated plots in row 3, with canopy length, width, area and cover. Area increases from 5.04 to 7.20 square meters.](docs/images/measurements.png)
 
+<details>
+<summary>See a measurement on the map and in the results table</summary>
+
+![Plot sample run with plot R01_C02 selected in the table and highlighted on the map. Blue lines show canopy length.](docs/images/sample-run.png)
+
+</details>
+
 ## How Plot measures canopy
 
 1. **Load the layers.** Choose nonoverlapping plot polygons in GeoJSON or a zipped shapefile. Add an RGB GeoTIFF and its canopy height GeoTIFF in meters. The RGB mosaic needs a projected coordinate system in meters, such as UTM. Plot aligns the boundaries and samples height on the RGB grid.
