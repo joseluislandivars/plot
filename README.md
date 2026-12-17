@@ -1,6 +1,6 @@
 # Plot
 
-Plot measures canopy length, width, area, and green cover for each field plot using a drone orthomosaic and a canopy height model. Try the [web app](https://plot-measurement.apps.grok.bot) with a sample field or run it locally for large flights.
+Plot measures canopy length, width, area, and green cover for each field plot using a drone orthomosaic and a canopy height model. Open the [web app](https://plot-measurement.apps.grok.bot) for a quick check. For large flights or the sample below, use the local version.
 
 ## Run locally
 
@@ -16,7 +16,7 @@ Open [127.0.0.1:4721](http://127.0.0.1:4721). On later visits, run `npm start`. 
 
 ## Example output
 
-Choose **Load sample field → Measure**. The chart shows the third row of the [12-plot example](public/sample/) using the Peanut preset. Plot R03_C04 has **7.20 m²** of canopy and **30.2%** green cover.
+In the local app, choose **Load sample field → Measure**. The chart shows the third row of the [12-plot example](public/sample/) using the Peanut preset. Plot R03_C04 has **7.20 m²** of canopy and **30.2%** green cover.
 
 ![Four simulated plots in row 3, with canopy length, width, area and cover. Area increases from 5.04 to 7.20 square meters.](docs/images/measurements.png)
 
