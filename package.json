@@ -1,7 +1,8 @@
 {
   "name": "plot",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "dev": "next dev -H 127.0.0.1 -p 4721",
     "build": "next build",

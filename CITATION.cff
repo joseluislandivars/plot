@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use Plot in your research, please cite this version."
+type: software
+title: "Plot"
+authors:
+  - family-names: "Landivar Scott"
+    given-names: "Jose L."
+version: "1.0.0"
+date-released: 2026-12-17
+repository-code: "https://github.com/joseluislandivars/plot"
+url: "https://github.com/joseluislandivars/plot/releases/tag/v1.0.0"
+license: MIT
