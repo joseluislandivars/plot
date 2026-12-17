@@ -41,7 +41,7 @@ async function start() {
     writeFileSync(stamp, dependencies);
   }
   const build = ".next/.built-local";
-  const source = fingerprint(["package*.json", "*.config.*", "tsconfig.json", "{app,lib,components,hooks,types,scripts,data}/**/*.*"]);
+  const source = fingerprint(["package*.json", "*.config.*", "tsconfig.json", "{app,lib,components,hooks,types,scripts,data,workers}/**/*.*"]);
   if (!existsSync(".next/BUILD_ID") || !existsSync(build) || readFileSync(build, "utf8") !== source) {
     npm("run", "build");
     writeFileSync(build, source);
