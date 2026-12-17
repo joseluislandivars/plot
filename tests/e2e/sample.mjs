@@ -16,7 +16,7 @@ try {
     await page.locator(".brand-bar button").filter({ hasText: lang }).click();
     await page.waitForFunction((id) => document.documentElement.lang === id, lang);
     assert.equal(await page.locator(".brand-bar [aria-pressed=true]").count(), 1);
-    assert.equal(await page.locator("footer strong").textContent(), "Jose Luis Landivar Scott");
+    assert.equal(await page.locator("footer strong").textContent(), "Jose L. Landivar Scott");
     assert.match(await page.locator("footer").textContent(), /Texas A&M AgriLife Research/);
   }
   const credits = page.locator("details.maplibregl-ctrl-attrib");

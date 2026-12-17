@@ -70,8 +70,8 @@ Run `npm run dev` for development, `npm test` for unit tests, and `npm run lint`
 
 ## Credits
 
-Developed by **Jose Luis Landivar Scott**. Plot is a personal project and is not affiliated with or endorsed by Texas A&M AgriLife Research. [MIT license](LICENSE).
+Developed by **Jose L. Landivar Scott**. Plot is a personal project and is not affiliated with or endorsed by Texas A&M AgriLife Research. [MIT license](LICENSE).
 
 ## How to cite
 
-Landivar Scott, Jose Luis. Plot. 2026.
+Jose L. Landivar Scott. Plot. 2026.
