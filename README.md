@@ -4,7 +4,11 @@ Plot measures canopy length, width, area, and green cover for each field plot us
 
 ## Run locally
 
-**Use a desktop for large mosaics.** [Download Plot](https://github.com/joseluislandivars/plot/archive/refs/heads/main.zip), unzip it, install [Node.js 24](https://nodejs.org/), and run these commands in the project folder.
+[Download Plot for macOS or Windows](https://github.com/joseluislandivars/plot/archive/refs/heads/main.zip) and extract the ZIP to a writable folder. Double-click **Start.command** on macOS or **Start.cmd** on Windows. Keep the terminal open while you work. Press **Ctrl+C** to stop.
+
+The first launch needs internet access and can take several minutes. The launcher uses Node.js 24 if installed. Otherwise it downloads and verifies a copy in this folder. Reopen the same launcher to use the saved build.
+
+**Manual setup** requires [Node.js 24](https://nodejs.org/). If you use nvm, run `nvm install` and `nvm use` in the extracted folder first.
 
 ```sh
 npm ci
@@ -12,7 +16,7 @@ npm run build
 npm start
 ```
 
-Open [127.0.0.1:4721](http://127.0.0.1:4721). On later visits, run `npm start`. Both versions process files in your browser using your computer’s CPU and memory. Set **Map style → None** to work without online basemaps.
+Open [127.0.0.1:4721](http://127.0.0.1:4721). If this port is busy, use the alternative address printed in the terminal. On later visits, run `npm start`. Both versions process files in your browser using your computer’s CPU and memory. Set **Map style → None** to work without online basemaps.
 
 ## Example output
 
@@ -44,6 +48,8 @@ Add more image pairs to compare flights. Export the selected results as CSV, Exc
 Run `npm run dev` for development, `npm test` for unit tests, and `npm run lint` for lint checks. With the production server running, use `npx playwright install chromium` and `npm run test:sample` for the browser test.
 
 </details>
+
+[All four tools](https://joseluislandivars.github.io/nadir/) · Nadir, FieldYield, Parcel and Plot
 
 ## Credits
 

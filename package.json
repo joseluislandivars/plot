@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev -H 127.0.0.1 -p 4721",
     "build": "next build",
-    "start": "next start -H 127.0.0.1 -p 4721",
+    "start": "node scripts/start.mjs",
     "lint": "eslint",
     "test": "vitest run",
     "test:sample": "node tests/e2e/sample.mjs",
@@ -38,6 +38,6 @@
     "playwright": "^1.65.2",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.9.2",
-    "vitest": "^4.0.15"
+    "vitest": "^4.1.12"
   }
 }

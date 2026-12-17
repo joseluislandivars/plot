@@ -20,10 +20,8 @@ export function LocalRun() {
         {!local && <>
           <p>
             <a className="text-blue underline" href="https://github.com/joseluislandivars/plot/archive/refs/heads/main.zip">{t("Download ZIP")}</a>
-            {" · "}<a className="text-blue underline" href="https://nodejs.org/" target="_blank" rel="noreferrer">Node.js</a>
           </p>
-          <p>{t("Install Node.js 24, unzip the project and run these commands in its folder.")}</p>
-          <pre className="rounded-xl bg-white/75 p-2 text-xs">{"npm ci\nnpm run build\nnpm start"}</pre>
+          <p>{t("Extract the ZIP. Double-click Start.command on macOS or Start.cmd on Windows. Keep the terminal open.")}</p>
           <a className="text-blue underline" href="http://127.0.0.1:4721" target="_blank" rel="noreferrer">{t("Open local app")} · 127.0.0.1:4721</a>
         </>}
         <p>{t("Choose None under Map style to work without online basemaps.")}</p>

@@ -9,7 +9,7 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("https://**", (route) => route.abort());
-  await page.goto("http://127.0.0.1:4721");
+  await page.goto(process.env.PLOT_BASE_URL ?? "http://127.0.0.1:4721");
   const button = (name) => page.getByRole("button", { name, exact: true });
   await page.getByText("Running locally").waitFor();
   for (const lang of ["pt", "es", "en"]) {
