@@ -1,85 +1,47 @@
 # Plot
 
-Plot measures UAV field plots on an RGB orthomosaic and a canopy height model. It reports canopy length, width, area, and cover. The map is the main view. Drop in the plot boundary and the rasters, run the measurement, and download the table.
+Plot measures canopy length, width, area, and green cover for each field plot using a drone orthomosaic and a canopy height model. Try the [web app](https://plot-measurement.apps.grok.bot) with a sample field or run it locally for large flights.
 
-The measurement runs in the browser. The files are not uploaded. The server only serves this page.
+## Run locally
 
-## Run it
+**Use a desktop for large mosaics.** [Download Plot](https://github.com/joseluislandivars/plot/archive/refs/heads/main.zip), unzip it, install [Node.js 24](https://nodejs.org/), and run these commands in the project folder.
 
-```bash
-npm install
-npm run dev
+```sh
+npm ci
+npm run build
+npm start
 ```
 
-Open http://127.0.0.1:4721. No API key is required. `npm test` runs the unit tests, and `npm run lint` checks the project. Installing the packages also copies MapLibre's map worker into `public/`.
+Open [127.0.0.1:4721](http://127.0.0.1:4721). On later visits, run `npm start`. Both versions process files in your browser using your computer’s CPU and memory. Set **Map style → None** to work without online basemaps.
 
-## How to use it
+## Example output
 
-- Choose plot polygons: a GeoJSON file or a zipped shapefile (`.shp`, `.shx`, `.dbf`, and `.prj`).
-- Pick the plot id field, or leave Auto. If the file has `row` and `col`, Auto builds ids such as `R01_C02`.
-- Add one or more pairs. Each pair is an RGB GeoTIFF and a canopy height model GeoTIFF.
-- Type a field name if you want it copied into the results.
-- Pick Rice or Peanut, or edit the numbers. Rice is 0.30 m height, 0.5 m buffer, and 7 m search. Peanut is 0.05 m, 1 m, and 7 m.
-- Run. The plots, the canopy extent, and the length lines draw on the orthomosaic. Flagged plots are marked in the table.
-- Download CSV, Excel, GeoJSON, or a zipped shapefile. Length lines are included when that box is checked. The shapefile zip then also contains `plots_len.shp`.
+Choose **Load sample field → Measure**. The chart shows the third row of the [12-plot example](public/sample/) using the Peanut preset. Plot R03_C04 has **7.20 m²** of canopy and **30.2%** green cover.
 
-## Inputs
+![Four simulated plots in row 3, with canopy length, width, area and cover. Area increases from 5.04 to 7.20 square meters.](docs/images/measurements.png)
 
-The RGB mosaic is the grid everything else is read onto. It has to be georeferenced in a projected CRS whose horizontal unit is metres, such as UTM. A geographic mosaic, or one in feet, is refused.
+## How Plot measures canopy
 
-The canopy height model can use the same grid or another CRS. A different CRS is reprojected onto the mosaic, nearest pixel, one plot window at a time. The full raster is not held in memory.
+1. **Load the layers.** Choose nonoverlapping plot polygons in GeoJSON or a zipped shapefile. Add an RGB GeoTIFF and its canopy height GeoTIFF in meters. The RGB mosaic needs a projected coordinate system in meters, such as UTM. Plot aligns the boundaries and samples height on the RGB grid.
+2. **Define the search.** Plot preserves each plot’s interior and excludes competing search areas from the outer margin. Both presets search 7 m along the plot. **Peanut** uses a 1 m buffer and a 0.05 m minimum height. **Rice** uses 0.5 m and 0.30 m.
+3. **[Identify green pixels](lib/canopeo.ts).** On a 0–255 scale, Canopeo requires red/green and blue/green below 0.95 and twice green minus red and blue above 20. **Cover** is the percentage of valid pixels in the assigned search area that pass this color test.
+4. **[Measure canopy](lib/measure.ts).** Apply the height threshold and retain connected groups that meet the area and interior overlap requirements. A 3 cm bridge can connect groups without adding pixels to their area. **Area** equals retained pixel count times pixel area. Length and width follow the plot axes and use geodesic distances on WGS84.
 
-RGB GeoTIFF with red, green, and blue as bands 1–3. A fourth band is used as alpha only when it is tagged as alpha, and only when that window is not all zeros. An unused fourth band does not clear the image.
+Cover and area can change independently. Short green plants can contribute to cover while falling below the height threshold for area. Review flags for missing canopy, clipping, limited valid data, and plots outside the image.
 
-Plot boundaries are GeoJSON with a CRS name, or a zipped shapefile with a `.prj`. They are reprojected to the mosaic. Original plot interiors that overlap are refused.
+Add more image pairs to compare flights. Export the selected results as CSV, Excel, GeoJSON, or a zipped shapefile. Spatial exports can include length lines.
 
-## Parameters
+<details>
+<summary>Development and tests</summary>
 
-| Parameter | Default | What it does |
-| --- | --- | --- |
-| Minimum height | 0.05 m (Peanut), 0.30 m (Rice) | Canopy height below this is dropped. |
-| Buffer | 1 m (Peanut), 0.5 m (Rice) | Extra distance around the plot before the length is fixed. |
-| Search length | 7 m | Long-axis search, centered on the plot. |
-| Seed inset | 0.1 m | The seed is the plot moved inward by this distance. |
-| Bridge radius | 0.03 m | Joins nearby canopy pixels for grouping only. It does not fill gaps in the area. |
-| Minimum component | 0.01 m² | Drops a component smaller than this. The seed also has to cover 0.01 m². |
+Run `npm run dev` for development, `npm test` for unit tests, and `npm run lint` for lint checks. With the production server running, use `npx playwright install chromium` and `npm run test:sample` for the browser test.
 
-## Method
+</details>
 
-A pixel is kept when Canopeo calls it vegetation and the canopy height model is at least the minimum height. Canopeo uses the thresholds 0.95, 0.95, and 20. Reflectance stored as 0–1 is scaled to 0–255 first. The same thresholds are used for 8-bit data.
+## Credits
 
-For each plot:
+Developed by **Jose Luis Landivar Scott**. Plot is a personal project and is not affiliated with or endorsed by Texas A&M AgriLife Research. [MIT license](LICENSE).
 
-1. Buffer the plot, then stretch the long axis of the minimum rotated rectangle to the search length, about the plot centroid.
-2. Keep the original plot. Only the extra search ring is made exclusive of neighboring searches.
-3. The seed is the plot inset by 0.1 m. If that inset is empty, the seed is the plot.
-4. Candidate pixels are Canopeo vegetation and tall enough, inside the owned region. A 3 cm bridge joins them for connectivity only.
-5. Connected components that touch the seed and pass the minimum area are kept.
-6. Length and width are the canopy extent on the plot axes. The numbers written out are the geodesic length and width of those segments on WGS84. Area is the kept pixel count times the pixel area. Cover is the Canopeo share of the usable pixels in the owned region.
+## How to cite
 
-Large rasters are read from an internal overview in windows. The measurement itself uses the full-resolution mosaic window for each plot. A full-size label raster is not built.
-
-## Status flags
-
-| Flag | When it is set |
-| --- | --- |
-| `no_canopy` | No component passed the filters. |
-| `possible_canopy_clipping` | The canopy extent reaches the end of the search, within about one pixel. |
-| `low_valid_fraction` | Less than half of the owned region has usable RGB and height pixels. |
-| `outside_mosaic` | That plot's search does not meet the mosaic. |
-
-## Privacy
-
-The boundary and the rasters stay in the browser. Nothing is sent to a server except the files that make up this app.
-
-## Credit
-
-Developed by Jose Luis Landivar Scott.
-
-Plot is a personal project and is not affiliated with or endorsed by Texas A&M AgriLife Research.
-
-How to cite: Landivar Scott, Jose Luis. Plot. 2026.
-
-## License
-
-Plot is licensed under the MIT License. See [LICENSE](LICENSE).
+Landivar Scott, Jose Luis. Plot. 2026.

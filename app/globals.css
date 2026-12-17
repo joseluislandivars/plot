@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", var(--font-geist-sans), "Segoe UI", sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", sans-serif;
   --color-ink: #1d1d1f;
   --color-muted: #6e6e73;
   --color-blue: #0071e3;
@@ -24,7 +24,7 @@ body {
 button,
 input,
 select {
-  font: inherit;
+  font-family: inherit;
 }
 
 button {
@@ -57,6 +57,7 @@ summary:focus-visible {
     0 0 0 0.5px rgba(0, 0, 0, 0.08),
     0 12px 40px rgba(0, 0, 0, 0.16);
 }
+
 
 .map-root {
   background: #e6e4df;
@@ -114,14 +115,15 @@ summary:focus-visible {
 }
 
 .results-sheet {
-  height: min(62dvh, 560px);
+  height: min(60dvh, 560px);
   width: 100%;
   overflow: hidden;
 }
 
 .results-sheet input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
 .results-sheet select {
-  height: 36px;
+  height: 40px;
+  font-size: 15px;
   width: 100%;
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 10px;
@@ -174,3 +176,38 @@ summary:focus-visible {
   gap: 0.75rem;
   min-height: 44px;
 }
+
+.results-sheet {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.results-sheet > * { flex-shrink: 0; }
+.results-sheet > .sheet-scroll { flex-shrink: 1; }
+.results-sheet fieldset { min-width: 0; }
+.results-sheet fieldset:disabled { opacity: 0.65; pointer-events: none; }
+.file-row label { flex-shrink: 0; }
+.file-row label:focus-within > span, summary:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 2px;
+}
+.local-run summary::-webkit-details-marker { display: none; }
+.map-chrome { z-index: 31; }
+.brand-bar { justify-content: space-between; border-radius: 24px; }
+.brand-bar p { line-height: 1.25; }
+@media (min-width: 768px) {
+  .map-chrome { width: min(440px, calc(100vw - 508px)); }
+  .map-root .maplibregl-ctrl-bottom-right { right: 488px; }
+}
+@media (max-width: 899px), (max-height: 580px) {
+  .brand-bar p { display: none; }
+}
+@media (max-width: 767px) {
+  .field input, .results-sheet .field select { font-size: 16px; }
+  .results-sheet { height: min(60dvh, 100dvh - 132px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none; }
+}
+
+.sheet-scroll > * { flex-shrink: 0; }

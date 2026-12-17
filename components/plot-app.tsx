@@ -4,6 +4,7 @@ import { Layers, Minus, Plus } from "lucide-react";
 import proj4 from "proj4";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast, Toaster } from "sonner";
+import { LocalRun, sampleFile } from "@/components/local-run";
 import { LanguageToggle, useDocumentLanguage, useFill, useT } from "@/components/locale";
 import { MapCanvas, type MapImage } from "@/components/map/MapCanvas";
 import type { BasemapId } from "@/components/map/basemaps";
@@ -11,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { fileStem, csvText, geojsonText, rowsFrom, shapefileZip, xlsxBlob } from "@/lib/export";
 import { FLAG_LABEL } from "@/lib/i18n";
 import { mapGeom, type Geom, type Position } from "@/lib/geometry";
-import type { MeasureParams } from "@/lib/measure";
+import { assertParams, type MeasureParams } from "@/lib/measure";
 import { loadBoundary, propertyNames } from "@/lib/plots";
 import type { ResultPlot, RunResult } from "@/lib/run";
 
@@ -48,13 +49,39 @@ export function PlotApp() {
   const [result, setResult] = useState<RunResult | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [pairFilter, setPairFilter] = useState<"all" | number>("all");
+  const [mapMenuOpen, setMapMenuOpen] = useState(false);
   const [basemap, setBasemap] = useState<BasemapId>("satellite");
   const [zoom, setZoom] = useState<{ dir: 1 | -1; n: number } | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
   const workerRef = useRef<Worker | null>(null);
   const nextKey = useRef(2);
 
   useEffect(() => () => workerRef.current?.terminate(), []);
+
+  function stopRun() {
+    workerRef.current?.terminate();
+    workerRef.current = null;
+    setRunning(false);
+    setProgress(null);
+  }
+
+  async function loadSample() {
+    setLoading(true);
+    try {
+      const [plots, mosaic, heights] = await Promise.all([
+        sampleFile("plots.geojson"), sampleFile("mosaic.tif"), sampleFile("height.tif"),
+      ]);
+      setBasemap("none");
+      await chooseBoundary(plots);
+      setPairs([{ key: nextKey.current++, rgb: mosaic, chm: heights }]);
+      applyPreset("peanut");
+    } catch {
+      toast.error(t("Could not load the sample."));
+    } finally {
+      setLoading(false);
+    }
+  }
 
   async function chooseBoundary(file: File | null) {
     setBoundary(file);
@@ -63,6 +90,7 @@ export function PlotApp() {
     setFields([]);
     setIdField("");
     if (!file) return;
+    setLoading(true);
     try {
       const loaded = await loadBoundary(file.name, await file.arrayBuffer());
       setPlotCount(loaded.features.length);
@@ -70,10 +98,13 @@ export function PlotApp() {
     } catch (error) {
       setBoundary(null);
       toast.error(t(error instanceof Error ? error.message : "The run failed."));
+    } finally {
+      setLoading(false);
     }
   }
 
   function applyPreset(next: Preset) {
+    setResult(null);
     setPreset(next);
     if (next === "rice") {
       setMinHeight("0.30");
@@ -101,8 +132,10 @@ export function PlotApp() {
       return;
     }
     const params = readParams(minHeight, buffer, searchLength, seedInset, bridge, minComponent);
-    if (!params) {
-      toast.error(t("Minimum height must be a positive number of metres."));
+    try {
+      assertParams(params);
+    } catch (error) {
+      toast.error(t(error instanceof Error ? error.message : "The run failed."));
       return;
     }
     workerRef.current?.terminate();
@@ -120,38 +153,43 @@ export function PlotApp() {
     setSelected(null);
     setPairFilter("all");
     worker.onmessage = (event: MessageEvent<{ type: string; pct?: number; template?: string; values?: Record<string, string | number>; result?: RunResult; message?: string }>) => {
+      if (workerRef.current !== worker) return;
       const data = event.data;
       if (data.type === "progress" && data.template) {
         setProgress({ pct: data.pct ?? 0, template: data.template, values: data.values ?? {} });
       } else if (data.type === "result" && data.result) {
         setResult(data.result);
-        setRunning(false);
-        setProgress(null);
-        worker.terminate();
+        stopRun();
       } else if (data.type === "error") {
         toast.error(t(data.message || "The run failed."));
-        setRunning(false);
-        setProgress(null);
-        worker.terminate();
+        stopRun();
       }
     };
-    worker.onerror = () => {
+    const fail = () => {
+      if (workerRef.current !== worker) return;
+      stopRun();
       toast.error(t("The run failed."));
-      setRunning(false);
-      setProgress(null);
     };
-    worker.postMessage({
-      boundaryName: boundary.name,
-      boundary: await boundary.arrayBuffer(),
-      idField: idField || null,
-      fieldName,
-      params,
-      pairs: ready.map((pair) => ({
-        name: pair.rgb?.name ?? "mosaic",
-        rgb: pair.rgb,
-        chm: pair.chm,
-      })),
-    });
+    worker.onerror = fail;
+    worker.onmessageerror = fail;
+    try {
+      const bytes = await boundary.arrayBuffer();
+      if (workerRef.current !== worker) return;
+      worker.postMessage({
+        boundaryName: boundary.name,
+        boundary: bytes,
+        idField: idField || null,
+        fieldName,
+        params,
+        pairs: ready.map((pair) => ({
+          name: pair.rgb?.name ?? "mosaic",
+          rgb: pair.rgb,
+          chm: pair.chm,
+        })),
+      }, [bytes]);
+    } catch {
+      fail();
+    }
   }
 
   function clearAll() {
@@ -203,10 +241,10 @@ export function PlotApp() {
       <Toaster theme="light" position="top-center" />
       <MapCanvas basemap={basemap} plots={mapData.plots} canopy={mapData.canopy} lines={mapData.lines} image={image} fitKey={fitKey} zoom={zoom} onSelect={setSelected} />
       <div className="map-chrome">
-        <div className="glass pointer-events-auto flex items-center gap-3 rounded-2xl px-3 py-2">
+        <div className="brand-bar glass pointer-events-auto flex items-center gap-2 pl-4 pr-2 py-2">
           <div className="min-w-0">
             <div className="text-[15px] font-semibold tracking-tight">Plot</div>
-            <div className="text-xs text-muted">{t("Measure canopy length, width, area, and cover.")}</div>
+            <p className="text-xs text-muted">{t("Measure canopy length, width, area, and cover.")}</p>
           </div>
           <LanguageToggle />
         </div>
@@ -219,10 +257,19 @@ export function PlotApp() {
               <Minus className="h-4 w-4" />
             </IconButton>
           </div>
-          <div className="glass flex h-10 overflow-hidden rounded-2xl">
-            <IconButton label={t("Map style")} onClick={() => setBasemap((item) => (item === "satellite" ? "none" : "satellite"))}>
+          <div className="relative glass flex h-10 rounded-2xl" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setMapMenuOpen(false); }} onKeyDown={(e) => { if (e.key === "Escape") setMapMenuOpen(false); }}>
+            <IconButton label={t("Map style")} onClick={() => setMapMenuOpen(!mapMenuOpen)}>
               <Layers className="h-4 w-4" />
             </IconButton>
+            {mapMenuOpen && (
+              <div role="menu" className="absolute left-0 top-12 grid w-40 rounded-xl bg-white p-1 shadow-lg">
+                {(["satellite", "none"] as const).map((id) => (
+                  <button key={id} role="menuitemradio" aria-checked={basemap === id} className="rounded-lg px-2 py-1.5 text-left text-sm aria-checked:bg-black/5" onClick={() => { setBasemap(id); setMapMenuOpen(false); }}>
+                    {t(id === "satellite" ? "Satellite" : "None")}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <button type="button" className="glass h-10 rounded-2xl px-3 text-sm" onClick={() => setHelpOpen(true)}>
             {t("Help")}
@@ -231,11 +278,18 @@ export function PlotApp() {
       </div>
       <div className="sheet-frame">
         <section className="results-sheet glass flex flex-col rounded-3xl">
-          <div className="flex items-center justify-between px-4 pt-4">
+          <div className="flex items-center justify-between px-4 pt-4 pb-2">
             <h1 className="text-lg font-semibold tracking-tight">Plot</h1>
             <span className="text-xs text-muted">{t("Files stay in this browser.")}</span>
           </div>
-          <div className="flex min-h-0 flex-1 flex-col overflow-auto">
+          <div className="sheet-scroll flex min-h-0 flex-1 flex-col overflow-auto">
+          <LocalRun />
+          <fieldset disabled={running || loading} onChangeCapture={() => setResult(null)}>
+            {!boundary && pairs.every((pair) => !pair.rgb && !pair.chm) ? (
+              <button type="button" className="mx-4 mt-3 text-[13px] font-medium text-blue" onClick={loadSample}>
+                {t("Load sample field")}
+              </button>
+            ) : null}
             <div className="flex flex-col gap-2 px-4 py-3">
               <FileSlot label={t("Plots")} hint={t("GeoJSON or a zipped shapefile. Row and column become ids such as R01_C02 when they are present.")} file={boundary} accept=".geojson,.json,.zip" onFile={(file) => void chooseBoundary(file)} />
               {plotCount != null ? <p className="text-xs text-muted">{fillText("{n} plots", { n: plotCount })}</p> : null}
@@ -260,7 +314,7 @@ export function PlotApp() {
                   <div className="flex items-center justify-between text-xs text-muted">
                     <span>{fillText("Pair {k}", { k: index + 1 })}</span>
                     {pairs.length > 1 ? (
-                      <button type="button" className="text-blue" onClick={() => setPairs((current) => current.filter((item) => item.key !== pair.key))}>
+                      <button type="button" className="text-blue" onClick={() => { setResult(null); setPairs((current) => current.filter((item) => item.key !== pair.key)); }}>
                         {t("Remove")}
                       </button>
                     ) : null}
@@ -310,18 +364,21 @@ export function PlotApp() {
                   <NumberField label={t("Minimum component (m²)")} hint={t("Drops pieces smaller than this area.")} value={minComponent} onChange={setMinComponent} />
                 </div>
               </details>
+            </div>
+          </fieldset>
+            <div className="flex flex-col gap-3 px-4 pb-3">
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={includeLines} onChange={(event) => setIncludeLines(event.target.checked)} />
                 {t("Include length lines")}
               </label>
               <div className="flex gap-2">
-                <Button variant="primary" className="flex-1" disabled={running} onClick={() => void run()}>
-                  {running ? t("Measuring") : t("Measure")}
+                <Button variant={running ? "secondary" : "primary"} className="flex-1" disabled={loading} onClick={running ? stopRun : run}>
+                  {running ? t("Cancel") : t("Measure")}
                 </Button>
-                <Button onClick={clearAll}>{t("Clear")}</Button>
+                <Button disabled={loading || running} onClick={clearAll}>{t("Clear")}</Button>
               </div>
               {progress ? (
-                <div>
+                <div role="status">
                   <div className="mb-1 flex justify-between text-xs text-muted">
                     <span>{fillText(progress.template, progress.values)}</span>
                     <span>{Math.round(progress.pct)}%</span>
@@ -357,10 +414,10 @@ export function PlotApp() {
                     <thead className="sticky top-0 bg-white/90 text-xs text-muted">
                       <tr>
                         <th className="py-1 pr-2 font-medium">{t("Plot id")}</th>
-                        <th className="py-1 pr-2 font-medium">{t("Length")}</th>
-                        <th className="py-1 pr-2 font-medium">{t("Width")}</th>
-                        <th className="py-1 pr-2 font-medium">{t("Area")}</th>
-                        <th className="py-1 pr-2 font-medium">{t("Cover")}</th>
+                        <th className="py-1 pr-2 font-medium">{t("Length")} (m)</th>
+                        <th className="py-1 pr-2 font-medium">{t("Width")} (m)</th>
+                        <th className="py-1 pr-2 font-medium">{t("Area")} (m²)</th>
+                        <th className="py-1 pr-2 font-medium">{t("Cover")} (%)</th>
                         <th className="py-1 font-medium">{t("Flags")}</th>
                       </tr>
                     </thead>
@@ -399,7 +456,7 @@ export function PlotApp() {
           </div>
         </section>
       </div>
-      <div className="pointer-events-none absolute bottom-14 left-14 z-20 hidden items-center gap-3 rounded-full bg-white/90 px-3 py-1.5 text-xs text-ink shadow md:flex">
+      <div className="pointer-events-none absolute bottom-14 left-14 z-20 hidden items-center gap-3 rounded-full bg-white/90 px-3 py-1.5 text-xs text-ink shadow min-[950px]:flex">
         <span>{t("Plots")}</span>
         <span className="h-0 w-6 border-t border-dashed border-ink" />
         <span className="text-[#c8960a]">{t("Canopy")}</span>
@@ -456,8 +513,8 @@ function FileSlot({ label, hint, file, accept, onFile }: { label: string; hint: 
         <div className={file ? "truncate text-xs text-muted" : "text-xs leading-snug text-muted"}>{file ? file.name : hint}</div>
       </div>
       <label>
-        <input className="sr-only" type="file" accept={accept} onChange={(event) => onFile(event.target.files?.[0] ?? null)} />
-        <span className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full bg-black/5 px-3 text-[13px]">{file ? file.name.slice(0, 18) : t("Choose")}</span>
+        <input className="sr-only" type="file" aria-label={label} accept={accept} onChange={(event) => { onFile(event.target.files?.[0] ?? null); event.target.value = ""; }} />
+        <span className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full bg-black/5 px-3 text-[13px]">{file ? t("Replace") : t("Choose")}</span>
       </label>
     </div>
   );
@@ -473,8 +530,8 @@ function NumberField({ label, hint, value, onChange }: { label: string; hint: st
   );
 }
 
-function readParams(minHeight: string, buffer: string, searchLength: string, seedInset: string, bridge: string, minComponent: string): MeasureParams | null {
-  const params = {
+function readParams(minHeight: string, buffer: string, searchLength: string, seedInset: string, bridge: string, minComponent: string): MeasureParams {
+  return {
     minHeightM: parseDecimal(minHeight),
     bufferM: parseDecimal(buffer),
     searchLengthM: parseDecimal(searchLength),
@@ -482,14 +539,10 @@ function readParams(minHeight: string, buffer: string, searchLength: string, see
     bridgeRadiusM: parseDecimal(bridge),
     minComponentM2: parseDecimal(minComponent),
   };
-  if (Object.values(params).some((value) => !Number.isFinite(value))) return null;
-  if (params.minHeightM <= 0 || params.searchLengthM <= 0 || params.minComponentM2 <= 0) return null;
-  if (params.bufferM < 0 || params.seedInsetM < 0 || params.bridgeRadiusM < 0) return null;
-  return params;
 }
 
 function parseDecimal(value: string) {
-  return Number(value.trim().replace(",", "."));
+  return value.trim() ? Number(value.trim().replace(",", ".")) : NaN;
 }
 
 function formatNum(value: number | null, digits: number) {

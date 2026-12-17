@@ -1,7 +1,8 @@
 "use client";
 
 import * as maplibregl from "maplibre-gl";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useT } from "@/components/locale";
 import { BASEMAPS, type BasemapId } from "@/components/map/basemaps";
 import "maplibre-gl/dist/maplibre-gl.css";
 
@@ -25,12 +26,28 @@ type Props = {
 
 const empty = (): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features: [] });
 
+// Reserve space for the controls and the results sheet, including on phones.
+function fieldPadding() {
+  const wide = window.innerWidth >= 768;
+  const sheet = document.querySelector(".sheet-frame")?.getBoundingClientRect();
+  const chrome = document.querySelector(".map-chrome")?.getBoundingClientRect();
+  return {
+    left: 24,
+    top: Math.min((chrome?.bottom ?? 100) + 12, window.innerHeight * 0.32),
+    right: wide && sheet ? window.innerWidth - sheet.left + 24 : 24,
+    bottom: !wide && sheet ? window.innerHeight - sheet.top + 10 : 32,
+  };
+}
+
 export function MapCanvas({ basemap, plots, canopy, lines, image, fitKey, zoom, onSelect }: Props) {
+  const t = useT();
   const node = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const dataRef = useRef({ plots, canopy, lines, image });
   const selectRef = useRef(onSelect);
   const fitted = useRef("");
+  const appliedBasemap = useRef(basemap);
+  const [noMap, setNoMap] = useState(false);
 
   useEffect(() => {
     dataRef.current = { plots, canopy, lines, image };
@@ -42,15 +59,33 @@ export function MapCanvas({ basemap, plots, canopy, lines, image, fitKey, zoom, 
 
   useEffect(() => {
     if (!node.current || mapRef.current) return;
-    const map = new maplibregl.Map({
-      container: node.current,
-      style: BASEMAPS[basemap],
-      center: [-96.34, 30.6],
-      zoom: 12,
-      attributionControl: { compact: true },
-    });
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({
+        container: node.current,
+        style: BASEMAPS[basemap],
+        center: [-96.34, 30.6],
+        zoom: 12,
+        attributionControl: { compact: true },
+      });
+    } catch {
+      // A browser without WebGL can still measure and export files.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setNoMap(true);
+      return;
+    }
     map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
-    map.on("load", () => applyData(map, dataRef.current, selectRef));
+    map.on("click", "plots-fill", (event) => {
+      const id = event.features?.[0]?.properties?.id;
+      if (id != null) selectRef.current(String(id));
+    });
+    map.on("mouseenter", "plots-fill", () => {
+      map.getCanvas().style.cursor = "pointer";
+    });
+    map.on("mouseleave", "plots-fill", () => {
+      map.getCanvas().style.cursor = "";
+    });
+    map.on("style.load", () => applyData(map, dataRef.current));
     mapRef.current = map;
     return () => {
       map.remove();
@@ -63,12 +98,9 @@ export function MapCanvas({ basemap, plots, canopy, lines, image, fitKey, zoom, 
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    if (!map.isStyleLoaded()) {
-      map.once("load", () => map.setStyle(BASEMAPS[basemap]));
-      return;
-    }
-    map.setStyle(BASEMAPS[basemap]);
-    map.once("style.load", () => applyData(map, dataRef.current, selectRef));
+    if (appliedBasemap.current === basemap) return;
+    appliedBasemap.current = basemap;
+    map.setStyle(BASEMAPS[basemap], { diff: false });
   }, [basemap]);
 
   useEffect(() => {
@@ -76,8 +108,9 @@ export function MapCanvas({ basemap, plots, canopy, lines, image, fitKey, zoom, 
     if (!map) return;
     let cancelled = false;
     const run = () => {
-      if (cancelled || !map.isStyleLoaded()) return;
-      if (!map.getSource("plots")) applyData(map, { plots, canopy, lines, image }, selectRef);
+      if (cancelled) return;
+      if (!fitKey) fitted.current = "";
+      if (!map.getSource("plots")) applyData(map, { plots, canopy, lines, image });
       else {
         (map.getSource("plots") as maplibregl.GeoJSONSource).setData(plots ?? empty());
         (map.getSource("canopy") as maplibregl.GeoJSONSource).setData(canopy ?? empty());
@@ -88,18 +121,17 @@ export function MapCanvas({ basemap, plots, canopy, lines, image, fitKey, zoom, 
       const bounds = boundsOf(plots);
       if (!bounds) return;
       fitted.current = fitKey;
-      const wide = window.innerWidth >= 768;
       map.fitBounds(bounds, {
-        padding: { top: 72, bottom: wide ? 48 : 300, left: 40, right: wide ? 520 : 40 },
+        padding: fieldPadding(),
         duration: 500,
-        maxZoom: 19,
+        maxZoom: 21,
       });
     };
-    if (map.isStyleLoaded()) run();
-    else map.once("load", run);
+    if (map.getSource("plots")) run();
+    else map.once("style.load", run);
     return () => {
       cancelled = true;
-      map.off("load", run);
+      map.off("style.load", run);
     };
   }, [plots, canopy, lines, image, fitKey]);
 
@@ -108,13 +140,13 @@ export function MapCanvas({ basemap, plots, canopy, lines, image, fitKey, zoom, 
     mapRef.current.zoomTo(mapRef.current.getZoom() + zoom.dir, { duration: 200 });
   }, [zoom]);
 
-  return <div ref={node} className="map-root absolute inset-0" data-sheet="open" />;
+  if (noMap) return <div className="map-root absolute inset-0 flex items-center px-6 pb-[50dvh] text-sm text-muted md:pr-[500px] md:pb-0">{t("Map unavailable. Measurements and downloads still work.")}</div>;
+  return <div ref={node} className="map-root" style={{ position: "absolute", inset: 0 }} data-sheet="open" />;
 }
 
 function applyData(
   map: maplibregl.Map,
   data: { plots: GeoJSON.FeatureCollection | null; canopy: GeoJSON.FeatureCollection | null; lines: GeoJSON.FeatureCollection | null; image: MapImage | null },
-  selectRef: { current: (id: string) => void },
 ) {
   if (!map.getSource("plots")) {
     map.addSource("plots", { type: "geojson", data: data.plots ?? empty() });
@@ -125,19 +157,19 @@ function applyData(
       type: "fill",
       source: "canopy",
       paint: { "fill-color": "#f5c542", "fill-opacity": 0.28 },
-    });
+      });
     map.addLayer({
       id: "canopy-line",
       type: "line",
       source: "canopy",
       paint: { "line-color": "#c8960a", "line-width": 1.5 },
-    });
+      });
     map.addLayer({
       id: "plots-fill",
       type: "fill",
       source: "plots",
       paint: { "fill-color": "#ffffff", "fill-opacity": 0.04 },
-    });
+      });
     map.addLayer({
       id: "plots-line",
       type: "line",
@@ -147,23 +179,13 @@ function applyData(
         "line-width": ["case", ["==", ["get", "selected"], 1], 3, 1.6],
         "line-dasharray": [2, 1.2],
       },
-    });
+      });
     map.addLayer({
       id: "length-line",
       type: "line",
       source: "lines",
       paint: { "line-color": "#0071e3", "line-width": 2.5 },
-    });
-    map.on("click", "plots-fill", (event) => {
-      const id = event.features?.[0]?.properties?.id;
-      if (id != null) selectRef.current(String(id));
-    });
-    map.on("mouseenter", "plots-fill", () => {
-      map.getCanvas().style.cursor = "pointer";
-    });
-    map.on("mouseleave", "plots-fill", () => {
-      map.getCanvas().style.cursor = "";
-    });
+      });
   } else {
     (map.getSource("plots") as maplibregl.GeoJSONSource).setData(data.plots ?? empty());
     (map.getSource("canopy") as maplibregl.GeoJSONSource).setData(data.canopy ?? empty());
@@ -173,7 +195,9 @@ function applyData(
 }
 
 function syncImage(map: maplibregl.Map, image: MapImage | null) {
-  if (!map.isStyleLoaded()) return;
+  const current = map.getSource<maplibregl.ImageSource>("ortho");
+  const spec = current?.serialize();
+  if (image && spec?.type === "image" && spec.url === image.url) return;
   if (map.getLayer("ortho")) map.removeLayer("ortho");
   if (map.getSource("ortho")) map.removeSource("ortho");
   if (!image) return;

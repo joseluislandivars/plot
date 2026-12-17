@@ -21,7 +21,7 @@ export function useFill() {
 export function useDocumentLanguage() {
   const locale = useLocale();
   useEffect(() => {
-    document.documentElement.lang = locale === "es" ? "es" : "en";
+    document.documentElement.lang = locale;
     const description = translate(
       locale,
       "Measure canopy length, width, area, and cover from a local orthomosaic and canopy height model. Files stay in this browser.",
@@ -34,13 +34,13 @@ export function LanguageToggle({ className }: { className?: string }) {
   const locale = useLocale();
   const t = useT();
   return (
-    <div className={cn("flex h-7 shrink-0 items-center rounded-full bg-black/5 p-0.5 text-[11px] font-semibold", className)} role="group" aria-label={t("Language")}>
-      {(["en", "es"] as const).map((id) => (
+    <div className={cn("flex h-8 shrink-0 items-center rounded-full bg-black/5 p-0.5 text-[11px] font-semibold", className)} role="group" aria-label={t("Language")}>
+      {(["en", "es", "pt"] as const).map((id) => (
         <button
           key={id}
           type="button"
           aria-pressed={locale === id}
-          className={cn("h-6 rounded-full px-2 uppercase", locale === id ? "bg-white text-ink shadow-sm" : "text-muted")}
+          className={cn("h-7 rounded-full px-2.5 uppercase", locale === id ? "bg-white text-ink shadow-sm" : "text-muted")}
           onClick={() => setLocale(id)}
         >
           {id}
