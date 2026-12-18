@@ -21,7 +21,7 @@ Large mosaics without built-in previews appear in sections as they load. The map
 
 ## Example output
 
-In the local app, choose **Load sample field → Peanut → Measure**. The chart shows the third row of the [12-plot example](public/sample/) using the Peanut preset. Plot R03_C04 has **7.20 m²** of canopy and **30.2%** green cover.
+In the local app, add [public/sample/plots.geojson](public/sample/plots.geojson), [mosaic.tif](public/sample/mosaic.tif), and [height.tif](public/sample/height.tif), then choose **Peanut → Measure**. The chart shows the third row of that 12-plot example. Plot R03_C04 has **7.20 m²** of canopy and **30.2%** green cover.
 
 ![Four simulated plots in row 3, with canopy length, width, area and cover. Area increases from 5.04 to 7.20 square meters.](docs/images/measurements.png)
 

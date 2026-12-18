@@ -12,6 +12,19 @@ try {
   await page.goto(process.env.PLOT_BASE_URL ?? "http://127.0.0.1:4721");
   const button = (name) => page.getByRole("button", { name, exact: true });
   await page.getByText("Running locally").waitFor();
+  assert.equal(await button("Load sample field").count(), 0);
+  assert.equal(await page.getByRole("heading", { name: "Imagery" }).count(), 0);
+  assert.equal(await page.getByText("Pair 1", { exact: true }).count(), 0);
+  assert.equal(await page.getByText("Pixels at or above this height are kept.", { exact: true }).count(), 0);
+  await page.getByRole("button", { name: "Pixels at or above this height are kept.", exact: true }).click();
+  await page.getByRole("tooltip").waitFor();
+  await page.keyboard.press("Escape");
+  await button("Add a pair").click();
+  await page.getByText("Pair 1", { exact: true }).waitFor();
+  await page.getByText("Pair 2", { exact: true }).waitFor();
+  await button("Remove").first().click();
+  assert.equal(await page.getByText("Pair 1", { exact: true }).count(), 0);
+  assert.equal(await page.getByLabel("RGB Orthomosaic", { exact: true }).count(), 1);
   for (const lang of ["pt", "es", "en"]) {
     await page.locator(".brand-bar button").filter({ hasText: lang }).click();
     await page.waitForFunction((id) => document.documentElement.lang === id, lang);
@@ -66,11 +79,10 @@ try {
   const style = button("Map style");
   await style.click();
   await page.getByRole("menuitemradio", { name: "None" }).click();
-  await button("Load sample field").click();
+  await upload("Boundary", "plots.geojson");
+  await upload("RGB Orthomosaic", "mosaic.tif");
+  await upload("CHM", "height.tif");
   await page.getByText("mosaic.tif", { exact: true }).waitFor();
-  await style.click();
-  assert.equal(await page.getByRole("menuitemradio", { name: "Satellite", checked: true }).count(), 1);
-  await style.click();
   await page.getByText("Suggested from your files. Review or edit before measuring.", { exact: true }).waitFor();
   assert.equal(await custom.getAttribute("aria-pressed"), "true");
   const settings = page.locator(".field input");
@@ -87,6 +99,8 @@ try {
   await button("Peanut").click();
   assert.deepEqual((await values()).slice(0, 3), ["0.05", "1", "7"]);
   await page.getByText("Advanced", { exact: true }).click();
+  await page.getByRole("button", { name: "How far inside the plot the seed sits.", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Optional label copied into the results.", exact: true }).waitFor();
   const auto = page.getByRole("checkbox", { name: "Extend clipped searches automatically" });
   assert.ok(await auto.isChecked());
   await auto.uncheck();
@@ -129,7 +143,7 @@ try {
   await page.locator(".field input").first().fill("0.1");
   assert.equal(await button("CSV").count(), 0);
   await button("Clear").click();
-  await button("Load sample field").waitFor();
+  await page.getByText("plots.geojson", { exact: true }).waitFor({ state: "hidden" });
   assert.equal(await custom.getAttribute("aria-pressed"), "true");
   for (const width of [820, 375]) {
     await page.setViewportSize({ width, height: 760 });

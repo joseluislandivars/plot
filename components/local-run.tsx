@@ -28,9 +28,3 @@ export function LocalRun() {
     </details>
   );
 }
-
-export async function sampleFile(name: string) {
-  const response = await fetch(`/sample/${name}`);
-  if (!response.ok) throw new Error("Sample unavailable");
-  return new File([await response.blob()], name);
-}

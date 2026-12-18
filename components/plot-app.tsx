@@ -5,7 +5,7 @@ import proj4 from "proj4";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { toast, Toaster } from "sonner";
-import { LocalRun, sampleFile } from "@/components/local-run";
+import { LocalRun } from "@/components/local-run";
 import { LanguageToggle, useDocumentLanguage, useFill, useT } from "@/components/locale";
 import { MapCanvas, type MapImage } from "@/components/map/MapCanvas";
 import type { BasemapId } from "@/components/map/basemaps";
@@ -101,23 +101,6 @@ export function PlotApp() {
     workerRef.current = null;
     setRunning(false);
     setProgress(null);
-  }
-
-  async function loadSample() {
-    setLoading(true);
-    try {
-      const [plots, mosaic, heights] = await Promise.all([
-        sampleFile("plots.geojson"), sampleFile("mosaic.tif"), sampleFile("height.tif"),
-      ]);
-      setBasemap("satellite");
-      await chooseBoundary(plots);
-      setPairs([{ key: nextKey.current++, rgb: mosaic, chm: heights }]);
-      applyPreset("custom");
-    } catch {
-      toast.error(t("Could not load the sample."));
-    } finally {
-      setLoading(false);
-    }
   }
 
   async function chooseBoundary(file: File | null) {
@@ -430,11 +413,6 @@ export function PlotApp() {
           <div className="sheet-scroll flex min-h-0 flex-1 flex-col overflow-auto">
           <LocalRun />
           <fieldset disabled={running || loading} onChangeCapture={() => setResult(null)}>
-            {!boundary && pairs.every((pair) => !pair.rgb && !pair.chm) ? (
-              <button type="button" className="mx-4 mt-3 text-[13px] font-medium text-blue" onClick={loadSample}>
-                {t("Load sample field")}
-              </button>
-            ) : null}
             <div className="flex flex-col gap-1 px-4 py-2">
               <FileSlot label={t("Boundary")} hint={t("GeoJSON or a zipped shapefile. Row and column become ids such as R01_C02.")} file={boundary} accept=".geojson,.json,.zip" onFile={(file) => void chooseBoundary(file)} />
               {plotCount != null ? <p className="text-xs text-muted">{fillText("{n} plots", { n: plotCount })}</p> : null}
@@ -451,24 +429,26 @@ export function PlotApp() {
                   </select>
                 </label>
               ) : null}
-            </div>
-            <div className="flex flex-col gap-1 border-t border-black/5 px-4 py-2">
-              <h2 className="text-sm font-medium">{t("Imagery")}</h2>
               {plotCount && !outlines.features.length ? <p className="text-xs text-muted">{t("Cannot display the plot coordinates.")}</p> : null}
-              {pairs.map((pair, index) => (
+              {pairs.length === 1 ? (
+                <>
+                  <FileSlot label={t("RGB Orthomosaic")} hint={t("GeoTIFF. RGB with red, green and blue as bands 1–3. Use a projected CRS in metres.")} file={pairs[0].rgb} accept=".tif,.tiff" onFile={(file) => updatePair(pairs[0].key, { rgb: file })} />
+                  <FileSlot label={t("CHM")} hint={t("GeoTIFF. Heights in metres.")} file={pairs[0].chm} accept=".tif,.tiff" onFile={(file) => updatePair(pairs[0].key, { chm: file })} />
+                </>
+              ) : pairs.map((pair, index) => (
                 <div key={pair.key} className="rounded-2xl bg-black/[0.03] px-3 py-2">
                   <div className="flex items-center justify-between text-xs text-muted">
                     <span>{fillText("Pair {k}", { k: index + 1 })}</span>
-                    {pair.rgb && mosaics.length > 1 && !result && (
-                      <button type="button" aria-pressed={active === pair} className="text-blue aria-pressed:font-semibold" onClick={() => setPreviewKey(pair.key)}>
-                        {t("Preview")}
-                      </button>
-                    )}
-                    {pairs.length > 1 ? (
+                    <span className="flex gap-2">
+                      {pair.rgb && mosaics.length > 1 && !result ? (
+                        <button type="button" aria-pressed={active === pair} className="text-blue aria-pressed:font-semibold" onClick={() => setPreviewKey(pair.key)}>
+                          {t("Preview")}
+                        </button>
+                      ) : null}
                       <button type="button" className="text-blue" onClick={() => { setResult(null); setPairs((current) => current.filter((item) => item.key !== pair.key)); }}>
                         {t("Remove")}
                       </button>
-                    ) : null}
+                    </span>
                   </div>
                   <FileSlot label={t("RGB Orthomosaic")} hint={t("GeoTIFF. RGB with red, green and blue as bands 1–3. Use a projected CRS in metres.")} file={pair.rgb} accept=".tif,.tiff" onFile={(file) => updatePair(pair.key, { rgb: file })} />
                   <FileSlot label={t("CHM")} hint={t("GeoTIFF. Heights in metres.")} file={pair.chm} accept=".tif,.tiff" onFile={(file) => updatePair(pair.key, { chm: file })} />
@@ -513,9 +493,8 @@ export function PlotApp() {
                 <NumberField label={t("Buffer (m)")} hint={t("Extra distance around each plot before the length search.")} value={field("bufferM")} onChange={(value) => editSetting("bufferM", value)} />
                 <NumberField label={t("Search length (m)")} hint={autoExtend ? t("Starting length. Plot can extend clipped ends.") : t("Long-axis distance centered on the plot.")} value={field("searchLengthM")} onChange={(value) => editSetting("searchLengthM", value)} />
                 <label className="field col-span-2">
-                  <span>{t("Field name")}</span>
+                  <span className="flex items-center">{t("Field name")}<ParameterInfo text={t("Optional label copied into the results.")} /></span>
                   <input value={fieldName} maxLength={80} onChange={(event) => setFieldName(event.target.value)} />
-                  <span>{t("Optional label copied into the results.")}</span>
                 </label>
               </div>
               <details className="rounded-2xl bg-black/[0.03] px-3 py-2 text-sm">
@@ -738,9 +717,8 @@ function FileSlot({ label, hint, file, accept, onFile }: { label: string; hint: 
 function NumberField({ label, hint, value, onChange }: { label: string; hint: string; value: string; onChange: (value: string) => void }) {
   return (
     <label className="field">
-      <span>{label}</span>
+      <span className="flex items-center">{label}<ParameterInfo text={hint} /></span>
       <input value={value} inputMode="decimal" onChange={(event) => onChange(event.target.value)} />
-      <span>{hint}</span>
     </label>
   );
 }
