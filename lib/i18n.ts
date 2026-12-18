@@ -64,6 +64,24 @@ export const ES: Record<string, string> = {
   Plots: "Parcelas",
   "GeoJSON or a zipped shapefile. Row and column become ids such as R01_C02 when they are present.":
     "GeoJSON o un shapefile comprimido. Si hay hilera y columna, el id queda como R01_C02.",
+  "GeoJSON or a zipped shapefile. Row and column become ids such as R01_C02.":
+    "GeoJSON o un shapefile comprimido. Hilera y columna quedan como R01_C02.",
+  "GeoTIFF. RGB with red, green and blue as bands 1–3. Use a projected CRS in metres.":
+    "GeoTIFF. RGB con rojo, verde y azul en las bandas 1–3. Usa un CRS proyectado en metros.",
+  "GeoTIFF. Heights in metres.": "GeoTIFF. Alturas en metros.",
+  "Ground control": "Control terrestre",
+  "A phone GPS is typically off by 3–5 m or more. That is not enough for canopy measurements.":
+    "El GPS de un teléfono suele desviarse 3–5 m o más. No alcanza para medir el dosel.",
+  "Survey GCPs with a GNSS receiver and RTK, on a tripod over the target center (for example an Emlid RS2+). That typically gets about 1–2 cm horizontal and 2–3 cm vertical.":
+    "Mide los GCP con un receptor GNSS y RTK, en un trípode sobre el centro del blanco (por ejemplo un Emlid RS2+). Suele lograr unos 1–2 cm en horizontal y 2–3 cm en vertical.",
+  "One correction service is u-blox Thingstream PointPerfect Flex, which sends RTCM over NTRIP/IP. That is only a suggestion.":
+    "Un servicio de corrección es u-blox Thingstream PointPerfect Flex, que envía RTCM por NTRIP/IP. Es solo una sugerencia.",
+  "Without a GNSS receiver, keep the GCPs in the same spots and process every flight with the same GCP coordinate file; the dates will line up with each other, but not with true ground positions.":
+    "Sin receptor GNSS, mantenga los GCP en los mismos lugares y procese todos los vuelos con el mismo archivo de coordenadas de GCP; las fechas coincidirán entre sí, pero no con la posición real en el terreno.",
+  "Even with an RTK drone, survey a few targets with GNSS on a tripod and use them as checkpoints; it's the standard way to verify the map's accuracy.":
+    "Incluso con un dron RTK, levante algunos blancos con GNSS sobre trípode y úselos como puntos de verificación; es la forma estándar de comprobar la precisión del mapa.",
+  "The field procedure is in the free UAS manual.": "El procedimiento de campo está en el manual de UAS gratuito.",
+  "UAS manual": "Manual de UAS",
   "{n} plots": "{n} parcelas",
   "Plot id": "Id de parcela",
   Auto: "Auto",
@@ -224,6 +242,17 @@ export const PT: Record<string, string> = {
   "Measure canopy length, width, area, and cover from a local orthomosaic and canopy height model. Files stay in this browser.": "Meça comprimento, largura, área e cobertura do dossel com um ortomosaico e um modelo de altura locais. Os arquivos ficam no navegador.",
   "Plots": "Parcelas",
   "GeoJSON or a zipped shapefile. Row and column become ids such as R01_C02 when they are present.": "GeoJSON ou shapefile em ZIP. Linha e coluna geram identificadores como R01_C02 quando disponíveis.",
+  "GeoJSON or a zipped shapefile. Row and column become ids such as R01_C02.": "GeoJSON ou shapefile em ZIP. Linha e coluna geram identificadores como R01_C02.",
+  "GeoTIFF. RGB with red, green and blue as bands 1–3. Use a projected CRS in metres.": "GeoTIFF. RGB com vermelho, verde e azul nas bandas 1 a 3. Use um sistema projetado em metros.",
+  "GeoTIFF. Heights in metres.": "GeoTIFF. Alturas em metros.",
+  "Ground control": "Controle em campo",
+  "A phone GPS is typically off by 3–5 m or more. That is not enough for canopy measurements.": "O GPS do celular costuma errar de 3 a 5 m ou mais. A precisão é insuficiente para medir o dossel.",
+  "Survey GCPs with a GNSS receiver and RTK, on a tripod over the target center (for example an Emlid RS2+). That typically gets about 1–2 cm horizontal and 2–3 cm vertical.": "Meça os pontos de controle com um receptor GNSS RTK em tripé sobre o centro do alvo (por exemplo, Emlid RS2+). A precisão típica é de 1 a 2 cm na horizontal e 2 a 3 cm na vertical.",
+  "One correction service is u-blox Thingstream PointPerfect Flex, which sends RTCM over NTRIP/IP. That is only a suggestion.": "Uma opção de correção é o u-blox Thingstream PointPerfect Flex, que envia RTCM por NTRIP/IP.",
+  "Without a GNSS receiver, keep the GCPs in the same spots and process every flight with the same GCP coordinate file; the dates will line up with each other, but not with true ground positions.": "Sem receptor GNSS, mantenha os pontos nos mesmos locais e use as mesmas coordenadas em todos os voos. Isso alinha as datas entre si, mas não garante a posição real no terreno.",
+  "Even with an RTK drone, survey a few targets with GNSS on a tripod and use them as checkpoints; it's the standard way to verify the map's accuracy.": "Mesmo com drone RTK, meça alguns alvos com GNSS em tripé e use-os como pontos de verificação para avaliar a precisão do mapa.",
+  "The field procedure is in the free UAS manual.": "Consulte o procedimento de campo no manual gratuito de drones.",
+  "UAS manual": "Manual de drones",
   "{n} plots": "{n} parcelas",
   "Plot id": "Identificador da parcela",
   "Auto": "Auto",

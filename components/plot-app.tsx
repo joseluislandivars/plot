@@ -1,8 +1,9 @@
 "use client";
 
-import { Layers, Minus, Plus } from "lucide-react";
+import { Info, Layers, Minus, Plus } from "lucide-react";
 import proj4 from "proj4";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { toast, Toaster } from "sonner";
 import { LocalRun, sampleFile } from "@/components/local-run";
 import { LanguageToggle, useDocumentLanguage, useFill, useT } from "@/components/locale";
@@ -25,6 +26,8 @@ type PairSlot = {
 };
 
 type Preset = "rice" | "peanut" | "custom";
+
+const MANUAL = "https://agrilifelearn.tamu.edu/s/product/unmanned-aircraft-system-uas-manual/01t4x000005G3ZxAAK";
 
 const emptyCollection = (): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features: [] });
 
@@ -86,6 +89,7 @@ export function PlotApp() {
   const [basemap, setBasemap] = useState<BasemapId>("satellite");
   const [zoom, setZoom] = useState<{ dir: 1 | -1; n: number } | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [gcpOpen, setGcpOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const workerRef = useRef<Worker | null>(null);
   const nextKey = useRef(2);
@@ -431,8 +435,8 @@ export function PlotApp() {
                 {t("Load sample field")}
               </button>
             ) : null}
-            <div className="flex flex-col gap-2 px-4 py-3">
-              <FileSlot label={t("Plots")} hint={t("GeoJSON or a zipped shapefile. Row and column become ids such as R01_C02 when they are present.")} file={boundary} accept=".geojson,.json,.zip" onFile={(file) => void chooseBoundary(file)} />
+            <div className="flex flex-col gap-1 px-4 py-2">
+              <FileSlot label={t("Plots")} hint={t("GeoJSON or a zipped shapefile. Row and column become ids such as R01_C02.")} file={boundary} accept=".geojson,.json,.zip" onFile={(file) => void chooseBoundary(file)} />
               {plotCount != null ? <p className="text-xs text-muted">{fillText("{n} plots", { n: plotCount })}</p> : null}
               {fields.length ? (
                 <label className="field">
@@ -448,7 +452,7 @@ export function PlotApp() {
                 </label>
               ) : null}
             </div>
-            <div className="flex flex-col gap-2 border-t border-black/5 px-4 py-3">
+            <div className="flex flex-col gap-1 border-t border-black/5 px-4 py-2">
               <h2 className="text-sm font-medium">{t("Imagery")}</h2>
               {plotCount && !outlines.features.length ? <p className="text-xs text-muted">{t("Cannot display the plot coordinates.")}</p> : null}
               {pairs.map((pair, index) => (
@@ -466,8 +470,8 @@ export function PlotApp() {
                       </button>
                     ) : null}
                   </div>
-                  <FileSlot label={t("RGB mosaic")} hint={t("GeoTIFF")} file={pair.rgb} accept=".tif,.tiff" onFile={(file) => updatePair(pair.key, { rgb: file })} />
-                  <FileSlot label={t("Canopy height model")} hint={t("GeoTIFF")} file={pair.chm} accept=".tif,.tiff" onFile={(file) => updatePair(pair.key, { chm: file })} />
+                  <FileSlot label={t("RGB mosaic")} hint={t("GeoTIFF. RGB with red, green and blue as bands 1–3. Use a projected CRS in metres.")} file={pair.rgb} accept=".tif,.tiff" onFile={(file) => updatePair(pair.key, { rgb: file })} />
+                  <FileSlot label={t("Canopy height model")} hint={t("GeoTIFF. Heights in metres.")} file={pair.chm} accept=".tif,.tiff" onFile={(file) => updatePair(pair.key, { chm: file })} />
                 </div>
               ))}
               <Button
@@ -477,6 +481,7 @@ export function PlotApp() {
               >
                 {t("Add a pair")}
               </Button>
+              <button type="button" className="flex items-center gap-1 self-start text-xs text-muted" onClick={() => setGcpOpen(true)} title={t("Ground control")} aria-label={t("Ground control")}><Info className="h-4 w-4" />{t("Ground control")}</button>
             </div>
             <div className="flex flex-col gap-3 border-t border-black/5 px-4 py-3">
               <h2 className="text-sm font-medium">{t("Settings")}</h2>
@@ -634,6 +639,25 @@ export function PlotApp() {
         <span className="text-blue">{t("Length")}</span>
         <span className="h-0.5 w-6 bg-blue" />
       </div>
+      {gcpOpen ? (
+        <div className="absolute inset-0 z-40 grid place-items-center bg-black/20 p-4" onClick={() => setGcpOpen(false)}>
+          <div className="glass max-h-[80dvh] max-w-md overflow-auto rounded-3xl p-5" role="dialog" aria-labelledby="gcp-title" onClick={(event) => event.stopPropagation()}>
+            <h2 id="gcp-title" className="text-base font-semibold">{t("Ground control")}</h2>
+            <ul className="mt-2 flex list-disc flex-col gap-2 pl-4 text-sm leading-snug">
+              <li>{t("A phone GPS is typically off by 3–5 m or more. That is not enough for canopy measurements.")}</li>
+              <li>{t("Survey GCPs with a GNSS receiver and RTK, on a tripod over the target center (for example an Emlid RS2+). That typically gets about 1–2 cm horizontal and 2–3 cm vertical.")}</li>
+              <li>{t("One correction service is u-blox Thingstream PointPerfect Flex, which sends RTCM over NTRIP/IP. That is only a suggestion.")}</li>
+              <li>{t("Without a GNSS receiver, keep the GCPs in the same spots and process every flight with the same GCP coordinate file; the dates will line up with each other, but not with true ground positions.")}</li>
+              <li>{t("Even with an RTK drone, survey a few targets with GNSS on a tripod and use them as checkpoints; it's the standard way to verify the map's accuracy.")}</li>
+              <li>
+                {t("The field procedure is in the free UAS manual.")}{" "}
+                <a className="text-blue" href={MANUAL} target="_blank" rel="noreferrer">{t("UAS manual")}</a>
+              </li>
+            </ul>
+            <Button className="mt-4" onClick={() => setGcpOpen(false)}>{t("Close")}</Button>
+          </div>
+        </div>
+      ) : null}
       {helpOpen ? (
         <div className="absolute inset-0 z-40 grid place-items-center bg-black/20 p-4" onClick={() => setHelpOpen(false)}>
           <div className="glass max-h-[80dvh] max-w-md overflow-auto rounded-3xl p-5" role="dialog" aria-labelledby="help-title" onClick={(event) => event.stopPropagation()}>
@@ -675,13 +699,33 @@ function IconButton({ label, onClick, children }: { label: string; onClick: () =
   );
 }
 
+function ParameterInfo({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState({ left: 0, top: 0 });
+  const pinned = useRef(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const popup = useRef<HTMLSpanElement>(null);
+  const show = () => { const rect = trigger.current?.getBoundingClientRect(); if (rect) setPosition({ left: Math.max(8, Math.min(rect.left, window.innerWidth - 240)), top: rect.bottom + 2 }); setOpen(true); };
+  const close = () => { if (!pinned.current) setOpen(false); };
+  useEffect(() => {
+    const outside = (event: PointerEvent) => { if (pinned.current && !trigger.current?.contains(event.target as Node) && !popup.current?.contains(event.target as Node)) { pinned.current = false; setOpen(false); } };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, []);
+  return <span className="inline-flex">
+    <button ref={trigger} type="button" aria-label={text} aria-expanded={open} className="grid h-8 w-7 shrink-0 place-items-center rounded-full text-muted" onMouseEnter={show} onMouseLeave={close} onFocus={show} onBlur={close} onKeyDown={(event) => { if (event.key === "Escape") { pinned.current = false; setOpen(false); } }} onClick={(event) => { event.preventDefault(); pinned.current = !pinned.current; if (pinned.current) show(); else setOpen(false); }}><Info className="h-3.5 w-3.5" aria-hidden /></button>
+    {open ? createPortal(<span ref={popup} role="tooltip" style={{ left: position.left, top: position.top }} className="fixed z-50 w-max max-w-[16rem] rounded-lg bg-white px-2 py-1 text-xs leading-snug text-ink shadow">{text}</span>, document.body) : null}
+  </span>;
+}
+
 function FileSlot({ label, hint, file, accept, onFile }: { label: string; hint: string; file: File | null; accept: string; onFile: (file: File | null) => void }) {
   const t = useT();
   return (
     <div className="file-row">
-      <div className="min-w-0">
-        <div className="text-sm">{label}</div>
-        <div className={file ? "truncate text-xs text-muted" : "text-xs leading-snug text-muted"}>{file ? file.name : hint}</div>
+      <div className="flex min-w-0 flex-1 items-center gap-1">
+        <span className="shrink-0 text-sm">{label}</span>
+        <ParameterInfo text={hint} />
+        <span className="truncate text-xs text-muted" title={file?.name}>{file?.name}</span>
       </div>
       <label>
         <input className="sr-only" type="file" aria-label={label} accept={accept} onChange={(event) => { onFile(event.target.files?.[0] ?? null); event.target.value = ""; }} />
