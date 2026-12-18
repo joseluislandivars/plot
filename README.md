@@ -4,28 +4,18 @@ Plot measures canopy length, width, area, and green cover for each field plot us
 
 ## Run locally
 
-[Download Plot v1.0.0 for macOS or Windows](https://github.com/joseluislandivars/plot/releases/download/v1.0.0/plot-1.0.0.zip) and extract the ZIP before starting the app.
+[Download Plot for macOS or Windows](https://github.com/joseluislandivars/plot/archive/refs/heads/main.zip) and extract the ZIP. The launcher sets up Node.js 24 automatically. The first launch needs internet and may take a few minutes.
 
-- **macOS** — Double-click the ZIP in Finder, then run the command below in Terminal if the folder is in Downloads. If you moved the folder, open Terminal there and run `bash start.sh`.
 - **Windows** — Double-click **Start.cmd** in the extracted folder.
+- **macOS** — In Finder, right-click the extracted folder, choose **Open in Terminal** and run the command below.
 
 ```sh
-cd "$HOME/Downloads/plot-1.0.0" && bash start.sh
+bash start.sh
 ```
 
-Keep the terminal open while you work. Press **Ctrl+C** to stop.
+Keep the terminal open. If your browser doesn’t open automatically, use the address next to **Ready at**. Press **Ctrl+C** to stop. Repeat the same steps to reopen the app.
 
-The first launch needs internet access and can take several minutes. The launcher uses Node.js 24 if installed. Otherwise it downloads and verifies a copy in this folder. Reopen the same launcher to use the saved build.
-
-**Manual setup** requires [Node.js 24](https://nodejs.org/). With nvm, run `nvm use 24` before `npm ci` in each new terminal. If needed, run `nvm install 24` first.
-
-```sh
-npm ci
-npm run build
-npm start
-```
-
-Open [127.0.0.1:4721](http://127.0.0.1:4721). If this port is busy, use the alternative address printed in the terminal. On later visits, run `npm start`. Your files stay in your browser. Set **Map style → None** to work without online basemaps.
+Your files stay on your computer. Choose **Map style → None** to work without online basemaps.
 
 ## Example output
 

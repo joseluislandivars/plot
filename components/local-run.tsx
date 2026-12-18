@@ -21,8 +21,7 @@ export function LocalRun() {
           <p>
             <a className="text-blue underline" href="https://github.com/joseluislandivars/plot/archive/refs/heads/main.zip">{t("Download ZIP")}</a>
           </p>
-          <p>{t("Extract the ZIP. On macOS, copy the Terminal command from START HERE.txt. On Windows, double-click Start.cmd. Keep the terminal open.")}</p>
-          <a className="text-blue underline" href="http://127.0.0.1:4721" target="_blank" rel="noreferrer">{t("Open local app")} · 127.0.0.1:4721</a>
+          <p>{t("Extract the ZIP. On macOS, open Terminal in the extracted folder and run bash start.sh. On Windows, double-click Start.cmd. Keep the terminal open and use the address it shows.")}</p>
         </>}
         <p>{t("Choose None under Map style to work without online basemaps.")}</p>
       </div>

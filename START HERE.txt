@@ -1,19 +1,21 @@
-Plot   |   macOS + Windows
+Plot  |  macOS + Windows
 https://github.com/joseluislandivars/plot
 
-EN   Extract the ZIP. On Windows, double-click Start.cmd.
-     On macOS, open Terminal and use the command for your folder.
+EN   Extract the ZIP first. On Windows, double-click Start.cmd.
+     On macOS, right-click the extracted folder in Finder, choose
+     Open in Terminal and run the command below.
 ES   Descomprime el ZIP. En Windows, haz doble clic en Start.cmd.
-     En macOS, abre Terminal y usa el comando para tu carpeta.
-PT   Descompacte o ZIP. No Windows, clique duas vezes em Start.cmd.
-     No macOS, abra o Terminal e use o comando da sua pasta.
+     En macOS, haz clic derecho en la carpeta extraída en Finder,
+     elige Abrir en Terminal y ejecuta el comando de abajo.
+PT   Extraia o ZIP. No Windows, clique duas vezes em Start.cmd.
+     No macOS, clique com o botão direito na pasta extraída no Finder,
+     escolha Abrir no Terminal e execute o comando abaixo.
 
-cd "$HOME/Downloads/plot-1.0.0" && bash start.sh
-cd "$HOME/Downloads/plot-main" && bash start.sh
+bash start.sh
 
-EN   If you moved the folder, open Terminal there and run bash start.sh.
-     The first launch needs internet. Keep the terminal open. Ctrl+C stops the app.
-ES   Si moviste la carpeta, abre Terminal allí y ejecuta bash start.sh.
-     La primera vez necesitas internet. Mantén la terminal abierta. Ctrl+C detiene la aplicación.
-PT   Se você moveu a pasta, abra o Terminal nela e execute bash start.sh.
-     Na primeira vez é preciso internet. Mantenha o terminal aberto. Ctrl+C encerra o aplicativo.
+EN   The first launch needs internet. Keep the terminal open.
+     If the browser stays closed, open the address shown. Ctrl+C stops the app.
+ES   La primera vez necesitas internet. Mantén la terminal abierta.
+     Si el navegador no se abre, visita la dirección indicada. Ctrl+C detiene la aplicación.
+PT   A primeira execução requer internet. Mantenha o terminal aberto.
+     Se o navegador não abrir, acesse o endereço indicado. Ctrl+C encerra o aplicativo.
