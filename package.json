@@ -34,11 +34,25 @@
     "@types/proj4": "^2.5.6",
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.1",
-    "eslint": "^9.39.5",
+    "eslint": "^10.17.0",
     "eslint-config-next": "^16.4.6",
     "playwright": "^1.65.2",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.9.2",
     "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "eslint-plugin-import@2.32.0": {
+      "eslint": "$eslint"
+    },
+    "eslint-plugin-jsx-a11y@6.10.2": {
+      "eslint": "$eslint"
+    },
+    "eslint-plugin-react@7.37.5": {
+      "eslint": "$eslint"
+    }
+  },
+  "allowScripts": {
+    "fsevents": false
   }
 }
