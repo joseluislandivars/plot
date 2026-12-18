@@ -161,7 +161,7 @@ summary:focus-visible {
   min-height: 44px;
 }
 
-.results-sheet .file-row .inline-flex button, .results-sheet .field .inline-flex button { height: 24px; width: 20px; }
+.results-sheet .file-row .inline-flex button, .results-sheet .field .inline-flex button, .results-sheet [role="group"] button[aria-expanded] { height: 24px; width: 20px; }
 
 .results-sheet {
   overscroll-behavior: contain;

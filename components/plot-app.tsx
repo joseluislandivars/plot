@@ -465,7 +465,7 @@ export function PlotApp() {
             </div>
             <div className="flex flex-col gap-3 border-t border-black/5 px-4 py-3">
               <h2 className="text-sm font-medium">{t("Settings")}</h2>
-              <div className="flex flex-wrap gap-2" role="group" aria-label={t("Preset")}>
+              <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("Preset")}>
                 {(
                   [
                     ["custom", "Custom"],
@@ -473,21 +473,23 @@ export function PlotApp() {
                     ["peanut", "Peanut"],
                   ] as const
                 ).map(([id, label]) => (
-                  <Button key={id} size="sm" variant={preset === id ? "primary" : "secondary"} aria-pressed={preset === id} onClick={() => applyPreset(id)}>
-                    {t(label)}
-                  </Button>
+                  <span key={id} className="inline-flex items-center">
+                    <Button size="sm" variant={preset === id ? "primary" : "secondary"} aria-pressed={preset === id} onClick={() => applyPreset(id)}>
+                      {t(label)}
+                    </Button>
+                    {id === "custom" ? <ParameterInfo text={t("Add plots and both images to suggest settings.")} /> : null}
+                  </span>
                 ))}
               </div>
-              {preset === "custom" && (
+              {preset === "custom" && input ? (
                 <p role="status" className="text-xs text-muted">
-                  {!input ? t("Add plots and both images to suggest settings.")
-                    : estimating ? t("Sampling plots and canopy heights…")
+                  {estimating ? t("Sampling plots and canopy heights…")
                     : suggestion === null ? t("Could not estimate settings. Review the values before measuring.")
                     : !suggestion?.heightEstimated && overrides.minHeightM === undefined ? t("Too few green pixels with valid heights. Check the 0.05 m default.")
                     : Object.keys(overrides).length ? t("Manual edits kept. Select Custom again to restore suggestions.")
                     : t("Suggested from your files. Review or edit before measuring.")}
                 </p>
-              )}
+              ) : null}
               <div className="grid grid-cols-2 gap-2">
                 <NumberField label={t("Minimum height (m)")} hint={t("Pixels at or above this height are kept.")} value={field("minHeightM")} onChange={(value) => editSetting("minHeightM", value)} />
                 <NumberField label={t("Buffer (m)")} hint={t("Extra distance around each plot before the length search.")} value={field("bufferM")} onChange={(value) => editSetting("bufferM", value)} />

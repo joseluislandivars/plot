@@ -16,6 +16,10 @@ try {
   assert.equal(await page.getByRole("heading", { name: "Imagery" }).count(), 0);
   assert.equal(await page.getByText("Pair 1", { exact: true }).count(), 0);
   assert.equal(await page.getByText("Pixels at or above this height are kept.", { exact: true }).count(), 0);
+  assert.equal(await page.getByText("Add plots and both images to suggest settings.", { exact: true }).count(), 0);
+  await page.getByRole("button", { name: "Add plots and both images to suggest settings.", exact: true }).click();
+  await page.getByRole("tooltip").waitFor();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Pixels at or above this height are kept.", exact: true }).click();
   await page.getByRole("tooltip").waitFor();
   await page.keyboard.press("Escape");
