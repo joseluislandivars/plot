@@ -62,6 +62,9 @@ export const ES: Record<string, string> = {
   "Measure canopy length, width, area, and cover from a local orthomosaic and canopy height model. Files stay in this browser.":
     "Mide largo, ancho, área y cobertura del dosel con un ortomosaico y un modelo de altura locales. Los archivos se quedan en este navegador.",
   Plots: "Parcelas",
+  Boundary: "Límites",
+  "RGB Orthomosaic": "Ortomosaico RGB",
+  CHM: "MDC",
   "GeoJSON or a zipped shapefile. Row and column become ids such as R01_C02 when they are present.":
     "GeoJSON o un shapefile comprimido. Si hay hilera y columna, el id queda como R01_C02.",
   "GeoJSON or a zipped shapefile. Row and column become ids such as R01_C02.":
@@ -241,6 +244,9 @@ export const PT: Record<string, string> = {
   "Files stay in this browser.": "Os arquivos ficam no navegador.",
   "Measure canopy length, width, area, and cover from a local orthomosaic and canopy height model. Files stay in this browser.": "Meça comprimento, largura, área e cobertura do dossel com um ortomosaico e um modelo de altura locais. Os arquivos ficam no navegador.",
   "Plots": "Parcelas",
+  "Boundary": "Limites",
+  "RGB Orthomosaic": "Ortomosaico RGB",
+  "CHM": "Altura do dossel",
   "GeoJSON or a zipped shapefile. Row and column become ids such as R01_C02 when they are present.": "GeoJSON ou shapefile em ZIP. Linha e coluna geram identificadores como R01_C02 quando disponíveis.",
   "GeoJSON or a zipped shapefile. Row and column become ids such as R01_C02.": "GeoJSON ou shapefile em ZIP. Linha e coluna geram identificadores como R01_C02.",
   "GeoTIFF. RGB with red, green and blue as bands 1–3. Use a projected CRS in metres.": "GeoTIFF. RGB com vermelho, verde e azul nas bandas 1 a 3. Use um sistema projetado em metros.",

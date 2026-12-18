@@ -51,16 +51,16 @@ try {
     window.testMap.getLayer("ortho") && window.testMap.isSourceLoaded("ortho") && window.testMap.getZoom() > 15);
   const waitForPlots = () => page.waitForFunction(() => window.testMap.getLayer("plots-line")
     && window.testMap.queryRenderedFeatures({ layers: ["plots-line"] }).length > 0);
-  await upload("Plots", "plots.geojson");
+  await upload("Boundary", "plots.geojson");
   await waitForPlots();
-  await upload("RGB mosaic", "mosaic.tif");
+  await upload("RGB Orthomosaic", "mosaic.tif");
   await waitForMosaic();
   assert.equal(await button("CSV").count(), 0);
   await button("Clear").click();
   await page.waitForFunction(() => !window.testMap.getSource("ortho"));
-  await upload("RGB mosaic", "mosaic.tif");
+  await upload("RGB Orthomosaic", "mosaic.tif");
   await waitForMosaic();
-  await upload("Plots", "plots.geojson");
+  await upload("Boundary", "plots.geojson");
   await waitForPlots();
   await button("Clear").click();
   const style = button("Map style");
@@ -77,7 +77,7 @@ try {
   const values = () => settings.evaluateAll(list => list.map(el => el.value));
   assert.deepEqual(await values(), ["0.12", "0.4", "4.8", "", "0.1", "0.03", "0.01"]);
   await settings.first().fill("0.08");
-  await upload("Canopy height model", "height.tif");
+  await upload("CHM", "height.tif");
   await page.getByText("Manual edits kept. Select Custom again to restore suggestions.").waitFor();
   assert.equal(await settings.first().inputValue(), "0.08");
   await custom.click();

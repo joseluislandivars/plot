@@ -436,7 +436,7 @@ export function PlotApp() {
               </button>
             ) : null}
             <div className="flex flex-col gap-1 px-4 py-2">
-              <FileSlot label={t("Plots")} hint={t("GeoJSON or a zipped shapefile. Row and column become ids such as R01_C02.")} file={boundary} accept=".geojson,.json,.zip" onFile={(file) => void chooseBoundary(file)} />
+              <FileSlot label={t("Boundary")} hint={t("GeoJSON or a zipped shapefile. Row and column become ids such as R01_C02.")} file={boundary} accept=".geojson,.json,.zip" onFile={(file) => void chooseBoundary(file)} />
               {plotCount != null ? <p className="text-xs text-muted">{fillText("{n} plots", { n: plotCount })}</p> : null}
               {fields.length ? (
                 <label className="field">
@@ -470,8 +470,8 @@ export function PlotApp() {
                       </button>
                     ) : null}
                   </div>
-                  <FileSlot label={t("RGB mosaic")} hint={t("GeoTIFF. RGB with red, green and blue as bands 1–3. Use a projected CRS in metres.")} file={pair.rgb} accept=".tif,.tiff" onFile={(file) => updatePair(pair.key, { rgb: file })} />
-                  <FileSlot label={t("Canopy height model")} hint={t("GeoTIFF. Heights in metres.")} file={pair.chm} accept=".tif,.tiff" onFile={(file) => updatePair(pair.key, { chm: file })} />
+                  <FileSlot label={t("RGB Orthomosaic")} hint={t("GeoTIFF. RGB with red, green and blue as bands 1–3. Use a projected CRS in metres.")} file={pair.rgb} accept=".tif,.tiff" onFile={(file) => updatePair(pair.key, { rgb: file })} />
+                  <FileSlot label={t("CHM")} hint={t("GeoTIFF. Heights in metres.")} file={pair.chm} accept=".tif,.tiff" onFile={(file) => updatePair(pair.key, { chm: file })} />
                 </div>
               ))}
               <Button

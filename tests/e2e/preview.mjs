@@ -35,7 +35,7 @@ try {
     }
     throw new Error("Map did not mount");
   });
-  const input = page.getByLabel("RGB mosaic", { exact: true });
+  const input = page.getByLabel("RGB Orthomosaic", { exact: true });
   const status = page.locator(".map-chrome [role=status]");
   const upload = codec => input.setInputFiles("tests/fixtures/preview-" + codec + ".tif");
   for (const codec of ["lzw", "jpeg"]) {
