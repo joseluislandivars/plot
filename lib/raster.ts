@@ -1,3 +1,4 @@
+import { readPreview } from "@/lib/preview";
 import { fromBlob, type GeoTIFFImage } from "geotiff";
 import { mapFromPixel, windowTransform, type Affine, type BBox, type PixelWindow } from "@/lib/affine";
 import { alphaSampleIndex, rgbScale, rgbValidity, type RgbPlanes } from "@/lib/canopeo";
@@ -106,7 +107,7 @@ export async function readChmOnGrid(
   return sampleNearest(destWidth, destHeight, dest, values, win.width, win.height, windowTransform(source.transform, win.col, win.row), source.nodata, project ?? undefined);
 }
 
-export async function previewRgb(source: OpenedRaster, box: BBox, maxSize = 960): Promise<RgbPreview | null> {
+export async function previewRgb(source: OpenedRaster, box: BBox, maxSize = 960, onFrame?: (frame: RgbPreview, percent: number) => void): Promise<RgbPreview | null> {
   const span = Math.max(box[2] - box[0], box[3] - box[1]);
   if (!(span > 0)) return null;
   const target = span / maxSize;
@@ -118,40 +119,28 @@ export async function previewRgb(source: OpenedRaster, box: BBox, maxSize = 960)
   const height = Math.max(1, Math.round(win.height * scale));
   if (width * height > MAX_WINDOW) return null;
   const alpha = alphaIndex(source.full.image);
-  const count = width * height;
-  const rgb: [Float32Array, Float32Array, Float32Array] = [new Float32Array(count), new Float32Array(count), new Float32Array(count)];
-  const alphaPlane = alpha == null ? null : new Float32Array(count);
-  // GeoTIFF.js decodes the input window before resizing. Bound that window
-  // even for a multi-gigabyte mosaic with no embedded overview.
-  const rows = Math.max(1, Math.floor(MAX_WINDOW / win.width * height / win.height));
-  for (let y = 0; y < height; y += rows) {
-    const end = Math.min(y + rows, height);
-    const top = win.row + Math.floor(y * win.height / height);
-    const bottom = win.row + Math.floor(end * win.height / height);
-    const raw = await level.image.readRasters({
-      window: [win.col, top, win.col + win.width, bottom],
-      samples: alpha == null ? [0, 1, 2] : [0, 1, 2, alpha],
-      width, height: end - y, resampleMethod: "nearest", interleave: false,
-    });
-    for (let band = 0; band < 3; band++) rgb[band].set(raw[band], y * width);
-    if (alphaPlane) alphaPlane.set(raw[3], y * width);
-  }
-  const valid = rgbValidity(rgb, [source.nodata, source.nodata, source.nodata], null, alphaPlane, alpha != null);
-  const gain = rgbScale(rgb, valid);
-  const rgba = new Uint8Array(count * 4);
-  for (let i = 0, j = 0; i < count; i++, j += 4) {
-    const ok = valid[i] === 1;
-    rgba[j] = ok ? byte(rgb[0][i] * gain) : 0;
-    rgba[j + 1] = ok ? byte(rgb[1][i] * gain) : 0;
-    rgba[j + 2] = ok ? byte(rgb[2][i] * gain) : 0;
-    rgba[j + 3] = ok ? 255 : 0;
-  }
   const local = windowTransform(level.transform, win.col, win.row);
   const topLeft = mapFromPixel(local, 0, 0);
   const topRight = mapFromPixel(local, win.width, 0);
   const bottomRight = mapFromPixel(local, win.width, win.height);
   const bottomLeft = mapFromPixel(local, 0, win.height);
-  return { rgba, width, height, corners: [topLeft, topRight, bottomRight, bottomLeft] };
+  const corners: RgbPreview["corners"] = [topLeft, topRight, bottomRight, bottomLeft];
+  const samples = alpha == null ? [0, 1, 2] : [0, 1, 2, alpha];
+  function render(planes: Float32Array[]): RgbPreview {
+    const rgb: RgbPlanes = [planes[0], planes[1], planes[2]];
+    const valid = rgbValidity(rgb, [source.nodata, source.nodata, source.nodata], null, planes[3], alpha != null);
+    const gain = rgbScale(rgb, valid);
+    const rgba = new Uint8Array(width * height * 4);
+    for (let i = 0; i < valid.length; i++) {
+      if (!valid[i]) continue;
+      for (let b = 0; b < 3; b++) rgba[i * 4 + b] = byte(rgb[b][i] * gain);
+      rgba[i * 4 + 3] = 255;
+    }
+    return { rgba, width, height, corners };
+  }
+  const planes = await readPreview(level.image, win, samples, width, height,
+    onFrame && ((partial, percent) => onFrame(render(partial), percent)));
+  return render(planes);
 }
 
 async function imagesOf(blob: Blob) {

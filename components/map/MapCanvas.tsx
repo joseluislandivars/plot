@@ -210,8 +210,11 @@ function applyData(
 
 function syncImage(map: maplibregl.Map, image: MapImage | null) {
   const current = map.getSource<maplibregl.ImageSource>("ortho");
-  const spec = current?.serialize();
-  if (image && spec?.type === "image" && spec.url === image.url && JSON.stringify(spec.coordinates) === JSON.stringify(image.coordinates)) return;
+  if (image && current) {
+    const spec = current.serialize();
+    if (spec.type !== "image" || spec.url !== image.url || JSON.stringify(spec.coordinates) !== JSON.stringify(image.coordinates)) current.updateImage(image);
+    return;
+  }
   if (map.getLayer("ortho")) map.removeLayer("ortho");
   if (map.getSource("ortho")) map.removeSource("ortho");
   if (!image) return;

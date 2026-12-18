@@ -17,6 +17,8 @@ Keep the terminal open. If your browser doesn’t open automatically, use the ad
 
 Your files stay on your computer. Choose **Map style → None** to work without online basemaps.
 
+Large mosaics without built-in previews appear in sections as they load. The map shows preview progress separately from processing. For faster loading, copy files from a network drive to local storage. The preview does not change the source files or the data used for analysis.
+
 ## Example output
 
 In the local app, choose **Load sample field → Peanut → Measure**. The chart shows the third row of the [12-plot example](public/sample/) using the Peanut preset. Plot R03_C04 has **7.20 m²** of canopy and **30.2%** green cover.

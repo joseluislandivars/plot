@@ -272,20 +272,25 @@ export function PlotApp() {
   const active = result && pairFilter !== "all" ? mosaics[pairFilter]
     : mosaics.find(pair => pair.key === previewKey) ?? mosaics[0];
   const file = active?.rgb ?? null;
-  const [preview, setPreview] = useState<{ file: File; image: MapImage | null } | null>(null);
+  const [preview, setPreview] = useState<{ file: File; image: MapImage | null; percent: number | null } | null>(null);
+  const previewPercent = !file ? null : preview?.file === file ? preview.percent : 0;
   const image = preview?.file === file ? preview?.image ?? null : null;
   useEffect(() => {
     if (!file) return;
     let worker: Worker | undefined;
     let current = true;
-    const finish = (image: MapImage | null) => {
-      if (current) setPreview({ file, image });
-      worker?.terminate();
+    const finish = (image: MapImage | null, percent: number | null = null) => {
+      if (current) setPreview({ file, image, percent: image ? percent : -1 });
+      if (!image || percent === null) worker?.terminate();
     };
     try {
       worker = new Worker(new URL("../workers/preview.worker.ts", import.meta.url));
-      worker.onmessage = ({ data }: MessageEvent<RgbPreview | null>) => {
-        try { finish(data ? previewUrl(data) : null); } catch { finish(null); }
+      worker.onmessage = ({ data }: MessageEvent<(RgbPreview & { percent: number }) | null>) => {
+        if (!current) return;
+        try {
+          if (!data) return finish(null);
+          finish(previewUrl(data), data.percent === 100 ? null : data.percent);
+        } catch { finish(null); }
       };
       worker.onerror = worker.onmessageerror = () => finish(null);
       worker.postMessage(file);
@@ -303,7 +308,7 @@ export function PlotApp() {
   const lengths = visible.map((plot) => plot.lengthM).filter((value): value is number => value != null);
   const median = lengths.length ? quantile(lengths, 0.5) : null;
   const fitKey = result ? `result:${pairFilter}:${visible.length}`
-    : outlines.features.length ? "boundary" : image ? "mosaic" : "";
+    : outlines.features.length ? "boundary" : image ? `mosaic:${active?.key}:${file?.name}` : "";
 
   async function download(kind: "csv" | "xlsx" | "geojson" | "shp") {
     if (!result) return;
@@ -354,6 +359,17 @@ export function PlotApp() {
             {t("Help")}
           </button>
         </div>
+        {previewPercent !== null && (
+          <div role="status" className="glass flex items-center gap-2 self-start rounded-full px-3 py-1.5 text-xs">
+            {previewPercent < 0 ? t("Mosaic preview unavailable. Check the file and its coordinates.") : <>
+              {t("Mosaic preview")}
+              <div className="h-1 w-16 overflow-hidden rounded-full bg-black/10">
+                <div className="h-full bg-blue" style={{ width: previewPercent + "%" }} />
+              </div>
+              <span className="tabular-nums">{previewPercent}%</span>
+            </>}
+          </div>
+        )}
       </div>
       <div className="sheet-frame">
         <section className="results-sheet glass flex flex-col rounded-3xl">
@@ -388,9 +404,6 @@ export function PlotApp() {
             </div>
             <div className="flex flex-col gap-2 border-t border-black/5 px-4 py-3">
               <h2 className="text-sm font-medium">{t("Imagery")}</h2>
-              {file && !image && <p role="status" className="text-xs text-muted">
-                {preview?.file === file ? t("Mosaic preview unavailable. Check the file and its coordinates.") : t("Loading mosaic preview…")}
-              </p>}
               {plotCount && !outlines.features.length ? <p className="text-xs text-muted">{t("Cannot display the plot coordinates.")}</p> : null}
               {pairs.map((pair, index) => (
                 <div key={pair.key} className="rounded-2xl bg-black/[0.03] px-3 py-2">

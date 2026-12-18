@@ -50,3 +50,10 @@ jobs:
       - name: Test the extracted app on macOS
         if: runner.os == 'macOS'
         run: bash start.sh --check
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Check progressive previews on the installed app
+        run: |
+          npx playwright install chromium --only-shell
+          node tests/e2e/preview.mjs

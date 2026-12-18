@@ -25,6 +25,7 @@ export function subscribeLocale(listener: () => void) {
 
 /** English source text to Latin American Spanish. The product name stays Plot. */
 export const ES: Record<string, string> = {
+  "Mosaic preview": "Vista previa del mosaico",
   "Extend clipped searches automatically": "Ampliar la búsqueda si hay recorte",
   "Starting length. Plot can extend clipped ends.": "Longitud inicial. Plot puede ampliar los extremos recortados.",
   "Search extended to {m} m": "Búsqueda ampliada a {m} m",
@@ -196,6 +197,7 @@ export const ES: Record<string, string> = {
 };
 
 export const PT: Record<string, string> = {
+  "Mosaic preview": "Prévia do mosaico",
   "Extend clipped searches automatically": "Ampliar a busca se houver corte",
   "Starting length. Plot can extend clipped ends.": "Comprimento inicial. O Plot pode ampliar as extremidades cortadas.",
   "Search extended to {m} m": "Busca ampliada para {m} m",
