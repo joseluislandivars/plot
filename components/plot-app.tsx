@@ -2,7 +2,7 @@
 
 import { Layers, Minus, Plus } from "lucide-react";
 import proj4 from "proj4";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { toast, Toaster } from "sonner";
 import { LocalRun, sampleFile } from "@/components/local-run";
 import { LanguageToggle, useDocumentLanguage, useFill, useT } from "@/components/locale";
@@ -15,7 +15,7 @@ import { mapGeom, type Geom, type Position } from "@/lib/geometry";
 import type { SuggestInput, Suggestion } from "@/lib/suggest";
 import { assertParams, PEANUT_PARAMS, RICE_PARAMS, type MeasureParams } from "@/lib/measure";
 import { loadBoundary, propertyNames } from "@/lib/plots";
-import type { RgbPreview } from "@/lib/raster";
+import type { PreviewWorkerMessage, RgbPreview } from "@/lib/raster";
 import type { ResultPlot, RunResult } from "@/lib/run";
 
 type PairSlot = {
@@ -253,6 +253,11 @@ export function PlotApp() {
     applyPreset("custom");
     setEstimate(null);
     setPreview(null);
+    previewProgress.set(null);
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
     setIncludeLines(true);
     setAutoExtend(true);
     setRunning(false);
@@ -272,36 +277,87 @@ export function PlotApp() {
   const active = result && pairFilter !== "all" ? mosaics[pairFilter]
     : mosaics.find(pair => pair.key === previewKey) ?? mosaics[0];
   const file = active?.rgb ?? null;
-  const [preview, setPreview] = useState<{ file: File; image: MapImage | null; percent: number | null } | null>(null);
-  const previewPercent = !file ? null : preview?.file === file ? preview.percent : 0;
+  const [preview, setPreview] = useState<{ file: File; image: MapImage | null } | null>(null);
   const image = preview?.file === file ? preview?.image ?? null : null;
+  const previewDone = useRef(false);
+  const previewUrlRef = useRef<string | null>(null);
+  const previewWorker = useRef<Worker | null>(null);
   useEffect(() => {
-    if (!file) return;
+    previewDone.current = false;
+    previewProgress.set(file ? 0 : null);
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+    setPreview(null);
+  }, [file]);
+  useEffect(() => {
+    if (!file || estimating || running) {
+      previewWorker.current?.terminate();
+      previewWorker.current = null;
+      return;
+    }
+    if (previewDone.current) return;
     let worker: Worker | undefined;
     let current = true;
-    const finish = (image: MapImage | null, percent: number | null = null) => {
-      if (current) setPreview({ file, image, percent: image ? percent : -1 });
-      if (!image || percent === null) worker?.terminate();
+    const finish = (next: MapImage | null, done: boolean) => {
+      if (!current) return;
+      if (next) {
+        const previous = previewUrlRef.current;
+        previewUrlRef.current = next.url.startsWith("blob:") ? next.url : previewUrlRef.current;
+        setPreview({ file, image: next });
+        if (previous && previous !== next.url) URL.revokeObjectURL(previous);
+      } else {
+        previewProgress.set(-1);
+        setPreview({ file, image: null });
+      }
+      if (done) {
+        previewDone.current = Boolean(next);
+        if (next) previewProgress.set(null);
+        worker?.terminate();
+        if (previewWorker.current === worker) previewWorker.current = null;
+      }
+    };
+    const show = async (payload: RgbPreview | { blob: Blob; corners: RgbPreview["corners"] }, percent: number) => {
+      try {
+        const mapped = "blob" in payload
+          ? { url: URL.createObjectURL(payload.blob), coordinates: payload.corners }
+          : await previewUrl(payload);
+        if (!current) {
+          if (mapped?.url.startsWith("blob:")) URL.revokeObjectURL(mapped.url);
+          return;
+        }
+        if (!mapped) return finish(null, true);
+        previewProgress.set(percent === 100 ? null : percent);
+        finish(mapped, percent === 100);
+      } catch {
+        finish(null, true);
+      }
     };
     try {
       worker = new Worker(new URL("../workers/preview.worker.ts", import.meta.url));
-      worker.onmessage = ({ data }: MessageEvent<(RgbPreview & { percent: number }) | null>) => {
+      previewWorker.current = worker;
+      worker.onmessage = ({ data }: MessageEvent<PreviewWorkerMessage>) => {
         if (!current) return;
-        try {
-          if (!data) return finish(null);
-          finish(previewUrl(data), data.percent === 100 ? null : data.percent);
-        } catch { finish(null); }
+        if (!data) return finish(null, true);
+        if (data.type === "progress") {
+          previewProgress.set(data.percent);
+          return;
+        }
+        if (data.type === "frame") void show({ blob: data.blob, corners: data.corners }, data.percent);
+        else void show(data.preview, data.percent);
       };
-      worker.onerror = worker.onmessageerror = () => finish(null);
+      worker.onerror = worker.onmessageerror = () => finish(null, true);
       worker.postMessage(file);
     } catch {
-      queueMicrotask(() => finish(null));
+      queueMicrotask(() => finish(null, true));
     }
     return () => {
       current = false;
       worker?.terminate();
+      if (previewWorker.current === worker) previewWorker.current = null;
     };
-  }, [file]);
+  }, [file, estimating, running]);
 
   const mapNote = result && !mapData.ok ? "This coordinate system cannot be shown on the map. Downloads keep the mosaic coordinates." : null;
 
@@ -359,17 +415,7 @@ export function PlotApp() {
             {t("Help")}
           </button>
         </div>
-        {previewPercent !== null && (
-          <div role="status" className="glass flex items-center gap-2 self-start rounded-full px-3 py-1.5 text-xs">
-            {previewPercent < 0 ? t("Mosaic preview unavailable. Check the file and its coordinates.") : <>
-              {t("Mosaic preview")}
-              <div className="h-1 w-16 overflow-hidden rounded-full bg-black/10">
-                <div className="h-full bg-blue" style={{ width: previewPercent + "%" }} />
-              </div>
-              <span className="tabular-nums">{previewPercent}%</span>
-            </>}
-          </div>
-        )}
+        <PreviewProgress />
       </div>
       <div className="sheet-frame">
         <section className="results-sheet glass flex flex-col rounded-3xl">
@@ -717,7 +763,38 @@ function projectResult(result: RunResult | null, plots: ResultPlot[], selected: 
   }
 }
 
-function previewUrl(preview: RgbPreview): MapImage | null {
+const previewProgress = {
+  percent: null as number | null,
+  listeners: new Set<() => void>(),
+  set(percent: number | null) {
+    if (this.percent === percent) return;
+    this.percent = percent;
+    this.listeners.forEach((listener) => listener());
+  },
+  subscribe(listener: () => void) {
+    previewProgress.listeners.add(listener);
+    return () => { previewProgress.listeners.delete(listener); };
+  },
+};
+
+function PreviewProgress() {
+  const t = useT();
+  const previewPercent = useSyncExternalStore(previewProgress.subscribe, () => previewProgress.percent, () => null);
+  if (previewPercent === null) return null;
+  return (
+    <div role="status" className="glass flex items-center gap-2 self-start rounded-full px-3 py-1.5 text-xs">
+      {previewPercent < 0 ? t("Mosaic preview unavailable. Check the file and its coordinates.") : <>
+        {t("Mosaic preview")}
+        <div className="h-1 w-16 overflow-hidden rounded-full bg-black/10">
+          <div className="h-full bg-blue" style={{ width: previewPercent + "%" }} />
+        </div>
+        <span className="tabular-nums">{previewPercent}%</span>
+      </>}
+    </div>
+  );
+}
+
+async function previewUrl(preview: RgbPreview): Promise<MapImage | null> {
   const canvas = document.createElement("canvas");
   canvas.width = preview.width;
   canvas.height = preview.height;
@@ -726,7 +803,9 @@ function previewUrl(preview: RgbPreview): MapImage | null {
   const image = context.createImageData(preview.width, preview.height);
   image.data.set(preview.rgba);
   context.putImageData(image, 0, 0);
-  return { url: canvas.toDataURL("image/png"), coordinates: preview.corners };
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) return null;
+  return { url: URL.createObjectURL(blob), coordinates: preview.corners };
 }
 
 function saveText(name: string, text: string, type: string) {

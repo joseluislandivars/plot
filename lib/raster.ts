@@ -35,6 +35,12 @@ export type RgbPreview = {
   corners: [Position, Position, Position, Position];
 };
 
+export type PreviewWorkerMessage =
+  | { type: "progress"; percent: number }
+  | { type: "frame"; blob: Blob; corners: RgbPreview["corners"]; percent: number }
+  | { type: "rgba"; preview: RgbPreview; percent: number }
+  | null;
+
 type Directory = { getValue(name: string): unknown };
 
 /** Opens a GeoTIFF. Internal overviews, when present, are used for the map preview only. */
@@ -107,7 +113,7 @@ export async function readChmOnGrid(
   return sampleNearest(destWidth, destHeight, dest, values, win.width, win.height, windowTransform(source.transform, win.col, win.row), source.nodata, project ?? undefined);
 }
 
-export async function previewRgb(source: OpenedRaster, box: BBox, maxSize = 960, onFrame?: (frame: RgbPreview, percent: number) => void): Promise<RgbPreview | null> {
+export async function previewRgb(source: OpenedRaster, box: BBox, maxSize = 960, onFrame?: (frame: RgbPreview, percent: number) => void, onProgress?: (percent: number) => void): Promise<RgbPreview | null> {
   const span = Math.max(box[2] - box[0], box[3] - box[1]);
   if (!(span > 0)) return null;
   const target = span / maxSize;
@@ -118,7 +124,7 @@ export async function previewRgb(source: OpenedRaster, box: BBox, maxSize = 960,
   const width = Math.max(1, Math.round(win.width * scale));
   const height = Math.max(1, Math.round(win.height * scale));
   if (width * height > MAX_WINDOW) return null;
-  const alpha = alphaIndex(source.full.image);
+  const alpha = alphaIndex(level.image);
   const local = windowTransform(level.transform, win.col, win.row);
   const topLeft = mapFromPixel(local, 0, 0);
   const topRight = mapFromPixel(local, win.width, 0);
@@ -139,7 +145,7 @@ export async function previewRgb(source: OpenedRaster, box: BBox, maxSize = 960,
     return { rgba, width, height, corners };
   }
   const planes = await readPreview(level.image, win, samples, width, height,
-    onFrame && ((partial, percent) => onFrame(render(partial), percent)));
+    onFrame && ((partial, percent) => onFrame(render(partial), percent)), onProgress);
   return render(planes);
 }
 
@@ -157,8 +163,9 @@ async function imagesOf(blob: Blob) {
     const width = image.getWidth();
     const height = image.getHeight();
     const base = images[0];
-    if (base && (image.getSamplesPerPixel() !== base.image.getSamplesPerPixel()
-      || width >= base.width || height >= base.height)) continue;
+    // Keep covering RGB overviews even when the band count differs from the
+    // full image. Single-band internal masks stay out of the preview pyramid.
+    if (base && (image.getSamplesPerPixel() < 3 || width >= base.width || height >= base.height)) continue;
     let transform = affineOf(image);
     if ((!transform || transform.a === 0 || transform.e === 0) && base && width > 0 && height > 0) {
       const factorX = base.width / width;

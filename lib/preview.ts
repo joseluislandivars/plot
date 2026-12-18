@@ -2,21 +2,23 @@ import { getDecoder, type GeoTIFFImage } from "geotiff";
 
 type Window = { col: number; row: number; width: number; height: number };
 type Frame = (planes: Float32Array[], percent: number) => void;
+type Progress = (percent: number) => void;
 const MAX_PIXELS = 4_000_000;
 const MAX_READ = 8 * 1024 * 1024;
 
 // Preview only. Sample globally at pixel centers, so a tile boundary never
 // shifts the image. Unread pixels remain NaN (transparent on the map).
 export async function readPreview(image: GeoTIFFImage, win: Window, samples: number[],
-  width: number, height: number, frame?: Frame) {
+  width: number, height: number, frame?: Frame, progress?: Progress) {
   const planes = samples.map(() => new Float32Array(width * height).fill(NaN));
   const xs = sampleAxis(win.col, win.width, width);
   const ys = sampleAxis(win.row, win.height, height);
   let filled = 0;
-  let nextFrame = 0;
+  let painted = 0;
   function paint(box: Window, read: (pixel: number, band: number) => number) {
     const left = lowerBound(xs, box.col), right = lowerBound(xs, box.col + box.width);
     const top = lowerBound(ys, box.row), bottom = lowerBound(ys, box.row + box.height);
+    if (right <= left || bottom <= top) return false;
     for (let y = top; y < bottom; y++) {
       const row = (ys[y] - box.row) * box.width;
       for (let x = left; x < right; x++) {
@@ -25,29 +27,53 @@ export async function readPreview(image: GeoTIFFImage, win: Window, samples: num
       }
     }
     filled += (right - left) * (bottom - top);
+    return true;
+  }
+  function needed(box: Window) {
+    return lowerBound(xs, box.col + box.width) > lowerBound(xs, box.col)
+      && lowerBound(ys, box.row + box.height) > lowerBound(ys, box.row);
   }
   function publish() {
-    if (!frame || !filled || filled >= width * height || performance.now() < nextFrame) return;
-    frame(planes, Math.floor(100 * filled / (width * height)));
-    nextFrame = performance.now() + 1500;
+    const total = width * height;
+    if (!filled || filled >= total) return;
+    const percent = Math.floor(100 * filled / total);
+    progress?.(percent);
+    if (!frame) return;
+    // First partial mosaic, then at most two later updates. The finished image
+    // is rendered once by the caller.
+    if (painted === 0 || (painted === 1 && filled * 3 >= total) || (painted === 2 && filled * 3 >= total * 2)) {
+      frame(planes, percent);
+      painted++;
+    }
   }
 
   const large = win.width * win.height > MAX_PIXELS;
   if (large && !win.col && !win.row && win.width === image.getWidth() && win.height === image.getHeight()
-    && await readByteTiles(image, samples, paint, publish)) return planes;
+    && await readByteTiles(image, samples, paint, needed, publish)) return planes;
 
   // Generic path for strips, multispectral data, unusual codecs and cropped windows.
-  // Align boundaries to TIFF blocks where possible without exceeding the budget.
-  const tileWidth = image.getTileWidth?.() || 1, tileHeight = image.getTileHeight?.() || 1;
-  const stepX = !large ? win.col + win.width : tileWidth <= MAX_PIXELS
+  const tileWidth = typeof image.getTileWidth === "function" ? image.getTileWidth() || 1 : 0;
+  const tileHeight = typeof image.getTileHeight === "function" ? image.getTileHeight() || 1 : 0;
+  if (!large) {
+    const raw = await image.readRasters({
+      window: [win.col, win.row, win.col + win.width, win.row + win.height],
+      width, height, samples, resampleMethod: "nearest", interleave: false,
+    });
+    for (let b = 0; b < samples.length; b++) planes[b].set(raw[b]);
+    return planes;
+  }
+  const stepX = tileWidth > 0 && tileWidth <= MAX_PIXELS
     ? tileWidth * Math.max(1, Math.floor(2048 / tileWidth)) : 2048;
-  const rows = Math.floor(MAX_PIXELS / stepX);
-  const stepY = !large ? win.row + win.height : rows < tileHeight ? rows : Math.floor(rows / tileHeight) * tileHeight;
+  const rows = Math.max(1, Math.floor(MAX_PIXELS / stepX));
+  const stepY = tileHeight > 0
+    ? (rows < tileHeight ? rows : Math.floor(rows / tileHeight) * tileHeight)
+    : rows;
   for (const row of centered(win.row, win.height, stepY)) {
     for (const col of centered(win.col, win.width, stepX)) {
       const endX = Math.min((Math.floor(col / stepX) + 1) * stepX, win.col + win.width);
       const endY = Math.min((Math.floor(row / stepY) + 1) * stepY, win.row + win.height);
       const box = { col, row, width: endX - col, height: endY - row };
+      if (!needed(box)) continue;
       const raw = await image.readRasters({
         window: [col, row, endX, endY], width: box.width, height: box.height, samples, interleave: false,
       });
@@ -81,27 +107,30 @@ function* centered(start: number, size: number, step: number) {
   }
 }
 
-// Large RGB mosaics often contain tens of thousands of tiles. Batch adjacent
-// compressed ranges (especially important on network drives), decoding one
-// tile at a time. Never cache the full raster or use this path for analysis.
+// Large RGB mosaics often contain tens of thousands of tiles. Decode only tiles
+// that contribute a preview sample, in bounded compressed batches. GeoTIFF.js
+// decode() applies Predictor 2/3. Never cache the full raster or use this path
+// for analysis.
 async function readByteTiles(image: GeoTIFFImage, samples: number[],
-  paint: (box: Window, read: (pixel: number, band: number) => number) => void, publish: () => void) {
+  paint: (box: Window, read: (pixel: number, band: number) => number) => boolean,
+  needed: (box: Window) => boolean, publish: () => void) {
   if (!image.isTiled || image.planarConfiguration !== 1) return false;
   const dir = image.fileDirectory, compression = dir.getValue("Compression") ?? 1;
   const stride = image.getSamplesPerPixel(), tw = image.getTileWidth(), th = image.getTileHeight();
-  if (![1, 5, 7, 8, 32946].includes(compression) || (await dir.loadValue("Predictor") ?? 1) !== 1
+  const predictor = Number(await dir.loadValue("Predictor") ?? 1);
+  if (![1, 5, 7, 8, 32946].includes(compression) || ![1, 2, 3].includes(predictor)
     || stride > 4 || tw * th > MAX_PIXELS || samples.some(b => b < 0 || b >= stride)) return false;
   for (let i = 0; i < stride; i++) if (image.getBitsPerSample(i) !== 8 || image.getSampleFormat(i) !== 1) return false;
   const cols = Math.ceil(image.getWidth() / tw), rows = Math.ceil(image.getHeight() / th);
   if (cols * rows > 1_000_000) return false;
   const offsets = await dir.loadValue("TileOffsets"), sizes = await dir.loadValue("TileByteCounts");
   if (!offsets || !sizes || offsets.length !== cols * rows || sizes.length !== offsets.length) return false;
-  const parameters = { tileWidth: tw, tileHeight: th, predictor: 1, bitsPerSample: 8,
+  const parameters = { tileWidth: tw, tileHeight: th, predictor, bitsPerSample: 8,
     planarConfiguration: 1, samplesPerPixel: stride,
     JPEGTables: compression === 7 ? await dir.loadValue("JPEGTables") : undefined };
   const decoder = await getDecoder(compression, parameters);
-  const lzw = compression === 5 ? lzwReader(tw * th * stride) : null;
-  const tiles = Array.from(offsets, (offset, id) => ({ offset: Number(offset), length: Number(sizes[id]), id }));
+  const tiles = Array.from(offsets, (offset, id) => ({ offset: Number(offset), length: Number(sizes[id]), id }))
+    .filter(({ id }) => needed({ col: id % cols * tw, row: Math.floor(id / cols) * th, width: tw, height: th }));
   if (tiles.some(t => !Number.isSafeInteger(t.offset) || t.offset < 0 || t.length > MAX_READ)) return false;
   tiles.sort((a, b) => a.offset - b.offset);
   const batches = [];
@@ -126,8 +155,7 @@ async function readByteTiles(image: GeoTIFFImage, samples: number[],
     for (const { id, offset, length } of batch.group) {
       const start = offset - batch.offset;
       const compressed = bytes.subarray(start, start + length);
-      const pixels = !length ? null : lzw ? lzw(compressed) :
-        new Uint8Array(await decoder.decode(compressed.slice().buffer));
+      const pixels = !length ? null : new Uint8Array(await decoder.decode(compressed.slice().buffer));
       if (pixels && pixels.length < tw * th * stride) throw new Error("Incomplete TIFF tile");
       paint({ col: id % cols * tw, row: Math.floor(id / cols) * th, width: tw, height: th },
         (i, b) => pixels ? pixels[i * stride + samples[b]] : NaN);

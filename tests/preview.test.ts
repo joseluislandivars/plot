@@ -32,6 +32,16 @@ it("uses reduced imagery for display and skips a single-band internal mask", asy
   expect(images[2].readRasters).toHaveBeenCalledOnce();
 });
 
+it("uses a covering overview even when its band count differs", async () => {
+  const images = [layer(10000, 4, true), layer(500, 3)];
+  fromBlob.mockResolvedValue({ getImageCount: () => images.length, getImage: (i: number) => images[i] });
+  const source = await openRaster(new Blob());
+  await previewRgb(source, [0, 0, 10000, 10000], 500);
+  expect(source.full.image).toBe(images[0]);
+  expect(images[0].readRasters).not.toHaveBeenCalled();
+  expect(images[1].readRasters).toHaveBeenCalledOnce();
+});
+
 it("reads a large unpyramided mosaic in strips and covers the last row", async () => {
   const image = layer(10000, 3, true);
   fromBlob.mockResolvedValue({ getImageCount: () => 1, getImage: () => image });

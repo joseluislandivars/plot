@@ -44,6 +44,7 @@ export function MapCanvas({ basemap, plots, canopy, lines, image, fitKey, zoom, 
   const node = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const dataRef = useRef({ plots, canopy, lines, image });
+  const geoRef = useRef({ plots, canopy, lines });
   const selectRef = useRef(onSelect);
   const fitted = useRef("");
   const appliedBasemap = useRef(basemap);
@@ -124,11 +125,18 @@ export function MapCanvas({ basemap, plots, canopy, lines, image, fitKey, zoom, 
     const run = () => {
       if (cancelled) return;
       if (!fitKey) fitted.current = "";
-      if (!map.getSource("plots")) applyData(map, { plots, canopy, lines, image });
+      if (!map.getSource("plots")) {
+        applyData(map, { plots, canopy, lines, image });
+        geoRef.current = { plots, canopy, lines };
+      }
       else {
-        (map.getSource("plots") as maplibregl.GeoJSONSource).setData(plots ?? empty());
-        (map.getSource("canopy") as maplibregl.GeoJSONSource).setData(canopy ?? empty());
-        (map.getSource("lines") as maplibregl.GeoJSONSource).setData(lines ?? empty());
+        const previous = geoRef.current;
+        if (previous.plots !== plots || previous.canopy !== canopy || previous.lines !== lines) {
+          (map.getSource("plots") as maplibregl.GeoJSONSource).setData(plots ?? empty());
+          (map.getSource("canopy") as maplibregl.GeoJSONSource).setData(canopy ?? empty());
+          (map.getSource("lines") as maplibregl.GeoJSONSource).setData(lines ?? empty());
+          geoRef.current = { plots, canopy, lines };
+        }
         syncImage(map, image);
       }
       if (!fitKey || fitted.current === fitKey) return;
@@ -200,10 +208,6 @@ function applyData(
       source: "lines",
       paint: { "line-color": "#0071e3", "line-width": 2.5 },
       });
-  } else {
-    (map.getSource("plots") as maplibregl.GeoJSONSource).setData(data.plots ?? empty());
-    (map.getSource("canopy") as maplibregl.GeoJSONSource).setData(data.canopy ?? empty());
-    (map.getSource("lines") as maplibregl.GeoJSONSource).setData(data.lines ?? empty());
   }
   syncImage(map, data.image);
 }
