@@ -2,6 +2,7 @@
 
 Plot measures canopy length, width, area, and green cover for each field plot using a drone orthomosaic and a canopy height model. Run it locally on a desktop or laptop. Processing large images uses your computer’s memory and CPU.
 
+![Plot measuring canopy length, width, area, and green cover on field plots from the PHENOWEX drone dataset, with dashed plot boundaries, yellow canopy outlines, blue length lines, and the results table.](docs/images/plot-measurement.png)
 
 ## Run locally
 
@@ -67,7 +68,7 @@ Developed by **Jose L. Landivar Scott**. Plot is a personal project and is not a
 
 Green canopy cover classification uses the Canopeo method developed at Oklahoma State University by Patrignani, A., & Ochsner, T. E. (2015), *Canopeo: A Powerful New Tool for Measuring Fractional Green Canopy Cover*, Agronomy Journal, 107(6), 2312–2320 ([doi:10.2134/agronj15.0150](https://doi.org/10.2134/agronj15.0150)).
 
-The walkthrough uses a subset of the [PHENOWEX drone dataset](https://doi.org/10.5281/zenodo.23529043) from Athalassa, Cyprus, by Sajjad et al. (2026), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The video uses the original plot boundaries and a canopy height model derived from the surface and terrain models.
+The preview image and walkthrough use a subset of the [PHENOWEX drone dataset](https://doi.org/10.5281/zenodo.23529043) from Athalassa, Cyprus, by Sajjad et al. (2026), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The video uses the original plot boundaries and a canopy height model derived from the surface and terrain models.
 
 ## How to cite
 
