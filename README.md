@@ -2,6 +2,10 @@
 
 Plot measures canopy length, width, area, and green cover for each field plot using a drone orthomosaic and a canopy height model. Run it locally on a desktop or laptop. Processing large images uses your computer’s memory and CPU.
 
+[Watch the Plot walkthrough](https://joseluislandivars.github.io/field-tools/#watch-plot) (30 seconds, English) · [Captions](docs/videos/Plot-English.srt)
+
+https://github.com/user-attachments/assets/6aa57df1-ae9d-4a44-854b-30cc03d41b35
+
 ## Run locally
 
 [Download Plot for macOS or Windows](https://github.com/joseluislandivars/plot/archive/refs/heads/main.zip) and extract the ZIP. The launcher sets up Node.js 24 automatically. The first launch needs internet and may take a few minutes.
@@ -63,6 +67,8 @@ Run `npm run dev` for development, `npm test` for unit tests, and `npm run lint`
 ## Credits
 
 Developed by **Jose L. Landivar Scott**. Plot is a personal project and is not affiliated with or endorsed by Texas A&M AgriLife Research. [MIT license](LICENSE).
+
+The walkthrough uses a subset of the [PHENOWEX drone dataset](https://doi.org/10.5281/zenodo.23529043) from Athalassa, Cyprus, by Sajjad et al. (2026), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The video uses the original plot boundaries and a canopy height model derived from the surface and terrain models.
 
 ## How to cite
 
