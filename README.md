@@ -2,7 +2,7 @@
 
 Plot measures canopy length, width, area, and green cover for each field plot using a drone orthomosaic and a canopy height model. Run it locally on a desktop or laptop. Processing large images uses your computer’s memory and CPU.
 
-[Watch the Plot walkthrough](https://joseluislandivars.github.io/field-tools/#watch-plot) (30 seconds, English) · [Captions](docs/videos/Plot-English.srt)
+[Watch the Plot walkthrough](https://joseluislandivars.github.io/field-tools/#watch-plot) (30 seconds, English)
 
 https://github.com/user-attachments/assets/6aa57df1-ae9d-4a44-854b-30cc03d41b35
 
