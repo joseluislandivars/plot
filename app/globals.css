@@ -238,7 +238,7 @@ main:has(.maplibregl-compact-show) .map-legend { visibility: hidden; }
 }
 
 @media (min-width: 960px) { .map-legend { left: 132px; } }
-@media (max-width: 959px) { .map-root .maplibregl-ctrl-bottom-left .maplibregl-ctrl-scale { display: none; } }
+
 
 .map-root .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) {
   margin: 0;
@@ -331,4 +331,53 @@ main:has(.map-dock) .map-legend {
 
 @media (max-width: 959px) {
   .map-dock { left: max(12px, var(--safe-left)); }
+}
+
+/* Desktop map toolbar stacks vertically like FieldYield and Nadir. */
+.map-toolbar { align-items: flex-start; }
+.map-toolbar .map-tool-group { border-radius: 16px; }
+
+@media (min-width: 768px) {
+  .map-toolbar {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .map-toolbar .map-tool-group {
+    flex-direction: column;
+    height: auto;
+    width: 40px;
+  }
+
+  .map-toolbar .map-style-menu {
+    top: 0;
+    left: calc(100% + 8px);
+  }
+}
+
+/* Mobile: keep the scale bar visible like FieldYield and Nadir; the pill sits above it and the legend beside it. */
+@media (max-width: 767px) {
+  .map-dock {
+    left: max(12px, var(--safe-left));
+    bottom: calc(var(--sheet-gap) + min(60dvh, 100dvh - 132px) + 8px + 36px);
+  }
+
+  .map-legend {
+    left: calc(max(12px, var(--safe-left)) + 120px);
+  }
+
+  main:has(.map-dock) .map-legend {
+    bottom: calc(var(--sheet-gap) + min(60dvh, 100dvh - 132px) + 8px);
+  }
+}
+
+/* Tablet widths with the side panel: narrow map, so stack like mobile (pill above the scale bar, legend beside it). */
+@media (min-width: 768px) and (max-width: 959px) {
+  .map-dock {
+    left: max(12px, var(--safe-left));
+    bottom: calc(var(--sheet-gap) + 36px);
+    max-width: calc(100% - 496px - 24px);
+  }
+  .map-legend { left: calc(max(12px, var(--safe-left)) + 120px); }
+  main:has(.map-dock) .map-legend { bottom: var(--sheet-gap); }
 }

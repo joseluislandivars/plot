@@ -376,8 +376,8 @@ export function PlotApp() {
           </div>
           <LanguageToggle />
         </div>
-        <div className="pointer-events-auto flex gap-2">
-          <div className="glass flex h-10 overflow-hidden rounded-2xl">
+        <div className="map-toolbar pointer-events-auto flex gap-2">
+          <div className="map-tool-group glass flex h-10 overflow-hidden rounded-2xl">
             <IconButton label={t("Zoom in")} onClick={() => setZoom((item) => ({ dir: 1, n: (item?.n ?? 0) + 1 }))}>
               <Plus className="h-4 w-4" />
             </IconButton>
@@ -385,12 +385,12 @@ export function PlotApp() {
               <Minus className="h-4 w-4" />
             </IconButton>
           </div>
-          <div className="relative glass flex h-10 rounded-2xl" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setMapMenuOpen(false); }} onKeyDown={(e) => { if (e.key === "Escape") setMapMenuOpen(false); }}>
+          <div className="map-tool-group relative glass flex h-10 rounded-2xl" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setMapMenuOpen(false); }} onKeyDown={(e) => { if (e.key === "Escape") setMapMenuOpen(false); }}>
             <IconButton label={t("Map style")} onClick={() => setMapMenuOpen(!mapMenuOpen)}>
               <Layers className="h-4 w-4" />
             </IconButton>
             {mapMenuOpen && (
-              <div role="menu" className="absolute left-0 top-12 grid w-40 rounded-xl bg-white p-1 shadow-lg">
+              <div role="menu" className="map-style-menu absolute left-0 top-12 grid w-40 rounded-xl bg-white p-1 shadow-lg">
                 {(["satellite", "none"] as const).map((id) => (
                   <button key={id} role="menuitemradio" aria-checked={basemap === id} className="rounded-lg px-2 py-1.5 text-left text-sm aria-checked:bg-black/5" onClick={() => { setBasemap(id); setMapMenuOpen(false); }}>
                     {t(id === "satellite" ? "Satellite" : "None")}
@@ -613,7 +613,7 @@ export function PlotApp() {
       </div>
       {areaSummary ? (
         <div className="map-dock">
-          <AreaPill label={boundary?.name ?? t("Boundary")} summary={areaSummary} />
+          <AreaPill label={t("Field")} summary={areaSummary} />
         </div>
       ) : null}
       <div className="map-legend pointer-events-none absolute z-20 items-center rounded-full bg-white/90 px-3 text-xs text-ink shadow">
