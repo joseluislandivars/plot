@@ -404,11 +404,10 @@ export function PlotApp() {
       </div>
       <div className="sheet-frame">
         <section className="results-sheet glass flex flex-col rounded-3xl">
-          <div className="flex items-center justify-between px-4 pt-4 pb-2">
+          <div className="flex items-center justify-between px-4 pt-4">
             <h1 className="text-lg font-semibold tracking-tight">Plot</h1>
             <span className="text-xs text-muted">{t("Files stay in this browser.")}</span>
           </div>
-          <div className="sheet-scroll flex min-h-0 flex-1 flex-col overflow-auto">
           <LocalRun />
           <fieldset disabled={running || loading} onChangeCapture={() => setResult(null)}>
             <div className="flex flex-col gap-1 px-4 py-2">
@@ -461,9 +460,9 @@ export function PlotApp() {
               </Button>
               <button type="button" className="flex items-center gap-1 self-start text-xs text-muted" onClick={() => setGcpOpen(true)} title={t("Ground control")} aria-label={t("Ground control")}><Info className="h-4 w-4" />{t("Ground control")}</button>
             </div>
-            <div className="flex flex-col gap-3 border-t border-black/5 px-4 py-3">
-              <h2 className="text-sm font-medium">{t("Settings")}</h2>
-              <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("Preset")}>
+            <div className="border-t border-black/5 px-4 py-2">
+              <h2 className="mb-1 text-sm font-medium">{t("Settings")}</h2>
+              <div className="mb-1 flex flex-wrap items-center gap-2" role="group" aria-label={t("Preset")}>
                 {(
                   [
                     ["custom", "Custom"],
@@ -480,7 +479,7 @@ export function PlotApp() {
                 ))}
               </div>
               {preset === "custom" && input ? (
-                <p role="status" className="text-xs text-muted">
+                <p role="status" className="mb-1 text-xs text-muted">
                   {estimating ? t("Sampling plots and canopy heights…")
                     : suggestion === null ? t("Could not estimate settings. Review the values before measuring.")
                     : !suggestion?.heightEstimated && overrides.minHeightM === undefined ? t("Too few green pixels with valid heights. Check the 0.05 m default.")
@@ -488,22 +487,22 @@ export function PlotApp() {
                     : t("Suggested from your files. Review or edit before measuring.")}
                 </p>
               ) : null}
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-x-2 gap-y-1">
                 <NumberField label={t("Minimum height (m)")} hint={t("Pixels at or above this height are kept.")} value={field("minHeightM")} onChange={(value) => editSetting("minHeightM", value)} />
                 <NumberField label={t("Buffer (m)")} hint={t("Extra distance around each plot before the length search.")} value={field("bufferM")} onChange={(value) => editSetting("bufferM", value)} />
                 <NumberField label={t("Search length (m)")} hint={autoExtend ? t("Starting length. Plot can extend clipped ends.") : t("Long-axis distance centered on the plot.")} value={field("searchLengthM")} onChange={(value) => editSetting("searchLengthM", value)} />
                 <label className="field col-span-2">
                   <span className="flex items-center">{t("Field name")}<ParameterInfo text={t("Optional label copied into the results.")} /></span>
-                  <input value={fieldName} maxLength={80} onChange={(event) => setFieldName(event.target.value)} />
+                  <input type="text" value={fieldName} maxLength={80} onChange={(event) => setFieldName(event.target.value)} />
                 </label>
               </div>
-              <details className="rounded-2xl bg-black/[0.03] px-3 py-2 text-sm">
+              <details className="mt-2 rounded-2xl bg-black/[0.03] px-3 py-2 text-sm">
                 <summary className="cursor-pointer">{t("Advanced")}</summary>
                 <label className="mt-2 flex items-center gap-2 text-[13px]">
                   <input type="checkbox" checked={autoExtend} onChange={event => setAutoExtend(event.target.checked)} />
                   {t("Extend clipped searches automatically")}
                 </label>
-                <div className="mt-2 grid grid-cols-2 gap-2">
+                <div className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1">
                   <NumberField label={t("Seed inset (m)")} hint={t("How far inside the plot the seed sits.")} value={field("seedInsetM")} onChange={(value) => editSetting("seedInsetM", value)} />
                   <NumberField label={t("Bridge radius (m)")} hint={t("Joins nearby canopy pixels for grouping only.")} value={field("bridgeRadiusM")} onChange={(value) => editSetting("bridgeRadiusM", value)} />
                   <NumberField label={t("Minimum component (m²)")} hint={t("Drops pieces smaller than this area.")} value={field("minComponentM2")} onChange={(value) => editSetting("minComponentM2", value)} />
@@ -607,7 +606,6 @@ export function PlotApp() {
             {t("Developed by")} <strong>Jose L. Landivar Scott</strong>.{" "}
             {t("Plot is a personal project and is not affiliated with or endorsed by Texas A&M AgriLife Research.")}
           </footer>
-          </div>
         </section>
       </div>
       <div className="map-legend pointer-events-none absolute z-20 items-center rounded-full bg-white/90 px-3 text-xs text-ink shadow">
@@ -704,7 +702,7 @@ function FileSlot({ label, hint, file, accept, onFile }: { label: string; hint: 
       </div>
       <label>
         <input className="sr-only" type="file" aria-label={label} accept={accept} onChange={(event) => { onFile(event.target.files?.[0] ?? null); event.target.value = ""; }} />
-        <span className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full bg-black/5 px-3 text-[13px]">{file ? t("Replace") : t("Choose")}</span>
+        <span className="inline-flex h-8 cursor-pointer items-center rounded-full bg-black/5 px-3 text-[13px]">{file ? t("Replace") : t("Choose")}</span>
       </label>
     </div>
   );
@@ -714,7 +712,7 @@ function NumberField({ label, hint, value, onChange }: { label: string; hint: st
   return (
     <label className="field">
       <span className="flex items-center">{label}<ParameterInfo text={hint} /></span>
-      <input value={value} inputMode="decimal" onChange={(event) => onChange(event.target.value)} />
+      <input type="text" value={value} inputMode="decimal" onChange={(event) => onChange(event.target.value)} />
     </label>
   );
 }

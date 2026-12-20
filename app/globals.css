@@ -101,23 +101,7 @@ summary:focus-visible {
 .results-sheet {
   height: min(60dvh, 560px);
   width: 100%;
-  overflow: hidden;
-}
-
-.results-sheet input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
-.results-sheet select {
-  height: 40px;
-  font-size: 15px;
-  width: 100%;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 10px;
-  background: white;
-  padding: 0 0.6rem;
-  color: var(--color-ink);
-}
-
-.results-sheet select {
-  padding: 0 0.4rem;
+  overflow: auto;
 }
 
 @media (min-width: 768px) {
@@ -146,6 +130,29 @@ summary:focus-visible {
   font-size: 12px;
 }
 
+.field select {
+  height: 40px;
+  font-size: 15px;
+  width: 100%;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 10px;
+  background: white;
+  padding: 0 0.4rem;
+  color: var(--color-ink);
+}
+
+.field input[type="number"],
+.field input[type="text"] {
+  height: 40px;
+  font-size: 15px;
+  width: 100%;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 10px;
+  background: white;
+  padding: 0 0.6rem;
+  color: var(--color-ink);
+}
+
 .results-sheet input[type="checkbox"] {
   width: 16px;
   height: 16px;
@@ -161,6 +168,9 @@ summary:focus-visible {
   min-height: 44px;
 }
 
+@media (min-width: 768px) {
+  .results-sheet { height: auto; max-height: 100%; }
+}
 .results-sheet .file-row .inline-flex button, .results-sheet .field .inline-flex button, .results-sheet [role="group"] button[aria-expanded] { height: 24px; width: 20px; }
 
 .results-sheet {
@@ -196,7 +206,8 @@ summary:focus-visible {
   button { transition: none; }
 }
 
-.sheet-scroll > * { flex-shrink: 0; }
+.results-sheet .field > span:first-child { flex: 1; align-items: flex-end; }
+.results-sheet .field > span > span:last-child:not(.inline-flex) { font-size: 10px; padding-bottom: 3px; }
 
 /* The legend and map credits share the row above the sheet on small screens. */
 .map-root .maplibregl-ctrl-bottom-left,
