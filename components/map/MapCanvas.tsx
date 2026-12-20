@@ -46,7 +46,8 @@ export function MapCanvas({ basemap, plots, canopy, lines, image, fitKey, zoom, 
   const scaleRef = useRef<maplibregl.ScaleControl | null>(null);
   const locale = useLocale();
   const localeRef = useRef(locale);
-  localeRef.current = locale;
+  // Keep the latest locale available to the map setup effect without updating a ref during render.
+  useEffect(() => { localeRef.current = locale; }, [locale]);
   const dataRef = useRef({ plots, canopy, lines, image });
   useEffect(() => { scaleRef.current?.setUnit(locale === "en" ? "imperial" : "metric"); }, [locale]);
   const geoRef = useRef({ plots, canopy, lines });
