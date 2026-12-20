@@ -381,3 +381,24 @@ main:has(.map-dock) .map-legend {
   .map-legend { left: calc(max(12px, var(--safe-left)) + 120px); }
   main:has(.map-dock) .map-legend { bottom: var(--sheet-gap); }
 }
+
+.task-progress::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #007aff33;
+  border-top-color: #007aff;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: -2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .task-progress::before { animation: task-spin .85s linear infinite; }
+}
+@keyframes task-spin { to { transform: rotate(360deg); } }
+[data-sonner-toast][data-type="error"], .banner[role="alert"] {
+  background: #fff4f2;
+  color: #9f2d20;
+  border-color: #ffdad4;
+}

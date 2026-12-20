@@ -12,7 +12,12 @@ try {
   await page.goto(process.env.PLOT_BASE_URL ?? "http://127.0.0.1:4721");
   const button = (name) => page.getByRole("button", { name, exact: true });
   await page.getByText("Running locally").waitFor();
-  assert.equal(await button("Load sample field").count(), 0);
+  await button("Load sample field").click();
+  await page.getByText("Suggested from your files. Review or edit before measuring.", { exact: true }).waitFor();
+  await button("Measure").click();
+  await button("CSV").waitFor();
+  await button("Clear").click();
+  await button("Load sample field").waitFor();
   assert.equal(await page.getByRole("heading", { name: "Imagery" }).count(), 0);
   assert.equal(await page.getByText("Pair 1", { exact: true }).count(), 0);
   assert.equal(await page.getByText("Pixels at or above this height are kept.", { exact: true }).count(), 0);
