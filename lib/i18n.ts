@@ -81,8 +81,6 @@ export const ES: Record<string, string> = {
     "Sin receptor GNSS, mantenga los GCP en los mismos lugares y procese todos los vuelos con el mismo archivo de coordenadas de GCP; las fechas coincidirán entre sí, pero no con la posición real en el terreno.",
   "Even with an RTK drone, survey a few targets with GNSS on a tripod and use them as checkpoints; it's the standard way to verify the map's accuracy.":
     "Incluso con un dron RTK, levante algunos blancos con GNSS sobre trípode y úselos como puntos de verificación; es la forma estándar de comprobar la precisión del mapa.",
-  "The field procedure is in the free UAS manual.": "El procedimiento de campo está en el manual de UAS gratuito.",
-  "UAS manual": "Manual de UAS",
   "{n} plots": "{n} parcelas",
   "Plot id": "Id de parcela",
   Auto: "Auto",
@@ -254,8 +252,6 @@ export const PT: Record<string, string> = {
   "One correction service is u-blox Thingstream PointPerfect Flex, which sends RTCM over NTRIP/IP. That is only a suggestion.": "Uma opção de correção é o u-blox Thingstream PointPerfect Flex, que envia RTCM por NTRIP/IP.",
   "Without a GNSS receiver, keep the GCPs in the same spots and process every flight with the same GCP coordinate file; the dates will line up with each other, but not with true ground positions.": "Sem receptor GNSS, mantenha os pontos nos mesmos locais e use as mesmas coordenadas em todos os voos. Isso alinha as datas entre si, mas não garante a posição real no terreno.",
   "Even with an RTK drone, survey a few targets with GNSS on a tripod and use them as checkpoints; it's the standard way to verify the map's accuracy.": "Mesmo com drone RTK, meça alguns alvos com GNSS em tripé e use-os como pontos de verificação para avaliar a precisão do mapa.",
-  "The field procedure is in the free UAS manual.": "Consulte o procedimento de campo no manual gratuito de drones.",
-  "UAS manual": "Manual de drones",
   "{n} plots": "{n} parcelas",
   "Plot id": "Identificador da parcela",
   "Auto": "Auto",
