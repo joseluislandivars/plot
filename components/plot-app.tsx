@@ -5,6 +5,8 @@ import proj4 from "proj4";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { toast, Toaster } from "sonner";
+import { AreaPill } from "@/components/area-pill";
+import { summarizeAreas } from "@/lib/area-pill";
 import { LocalRun } from "@/components/local-run";
 import { LanguageToggle, useDocumentLanguage, useFill, useT } from "@/components/locale";
 import { MapCanvas, type MapImage } from "@/components/map/MapCanvas";
@@ -258,6 +260,7 @@ export function PlotApp() {
   }, [result, pairFilter]);
 
   const mapData = useMemo(() => projectResult(result, visible, selected), [result, visible, selected]);
+  const areaSummary = useMemo(() => summarizeAreas((result ? mapData.plots : outlines).features), [result, mapData, outlines]);
   const mosaics = pairs.filter(pair => pair.rgb);
   const active = result && pairFilter !== "all" ? mosaics[pairFilter]
     : mosaics.find(pair => pair.key === previewKey) ?? mosaics[0];
@@ -608,6 +611,11 @@ export function PlotApp() {
           </footer>
         </section>
       </div>
+      {areaSummary ? (
+        <div className="map-dock">
+          <AreaPill label={boundary?.name ?? t("Boundary")} summary={areaSummary} />
+        </div>
+      ) : null}
       <div className="map-legend pointer-events-none absolute z-20 items-center rounded-full bg-white/90 px-3 text-xs text-ink shadow">
         <span>{t("Plots")}</span>
         <span className="h-0 w-6 border-t border-dashed border-ink" />

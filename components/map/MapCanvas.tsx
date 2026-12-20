@@ -2,7 +2,7 @@
 
 import * as maplibregl from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
-import { useT } from "@/components/locale";
+import { useLocale, useT } from "@/components/locale";
 import { BASEMAPS, type BasemapId } from "@/components/map/basemaps";
 import "maplibre-gl/dist/maplibre-gl.css";
 
@@ -43,7 +43,12 @@ export function MapCanvas({ basemap, plots, canopy, lines, image, fitKey, zoom, 
   const t = useT();
   const node = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const scaleRef = useRef<maplibregl.ScaleControl | null>(null);
+  const locale = useLocale();
+  const localeRef = useRef(locale);
+  localeRef.current = locale;
   const dataRef = useRef({ plots, canopy, lines, image });
+  useEffect(() => { scaleRef.current?.setUnit(locale === "en" ? "imperial" : "metric"); }, [locale]);
   const geoRef = useRef({ plots, canopy, lines });
   const selectRef = useRef(onSelect);
   const fitted = useRef("");
@@ -75,7 +80,9 @@ export function MapCanvas({ basemap, plots, canopy, lines, image, fitKey, zoom, 
       setNoMap(true);
       return;
     }
-    map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
+    const scale = new maplibregl.ScaleControl({ maxWidth: 120, unit: localeRef.current === "en" ? "imperial" : "metric" });
+    scaleRef.current = scale;
+    map.addControl(scale, "bottom-left");
     map.on("click", "plots-fill", (event) => {
       const id = event.features?.[0]?.properties?.id;
       if (id != null) selectRef.current(String(id));

@@ -248,3 +248,87 @@ main:has(.maplibregl-compact-show) .map-legend { visibility: hidden; }
   padding: 0;
 }
 .map-root .maplibregl-ctrl-attrib-button { width: 28px; height: 28px; top: 0; right: 0; }
+
+/* Bottom-left boundary pill, placed beside the scale bar like FieldYield. */
+.map-dock {
+  position: absolute;
+  z-index: 22;
+  left: calc(max(12px, var(--safe-left)) + 148px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 8px;
+  width: auto;
+  max-width: calc(100vw - 148px - 72px - var(--safe-left) - var(--safe-right));
+  pointer-events: none;
+  bottom: calc(var(--sheet-gap) + min(60dvh, 100dvh - 132px) + 8px);
+}
+
+.map-dock > * { pointer-events: auto; }
+
+.area-pill {
+  display: flex;
+  max-width: 100%;
+  min-height: 40px;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 0;
+  border-radius: 999px;
+  padding: 0 12px;
+  color: #1d1d1f;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.area-pill .area-label {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.area-coords {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.area-pill .coords-copy {
+  min-height: 40px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: #1d1d1f;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: pointer;
+}
+
+.area-pill .coords-copy:hover,
+.area-pill .coords-copy:focus-visible { text-decoration: underline; }
+
+.coords-copied {
+  margin-left: -6px;
+  color: #6e6e73;
+  font-size: 12px;
+}
+
+/* Keep the legend clear of the pill by lifting it one row. */
+main:has(.map-dock) .map-legend {
+  bottom: calc(var(--sheet-gap) + min(60dvh, 100dvh - 132px) + 8px + 44px);
+}
+
+@media (min-width: 768px) {
+  .map-dock { bottom: var(--sheet-gap); max-width: calc(100vw - 496px - 148px - 24px); }
+  main:has(.map-dock) .map-legend { bottom: calc(var(--sheet-gap) + 44px); }
+}
+
+@media (max-width: 959px) {
+  .map-dock { left: max(12px, var(--safe-left)); }
+}
