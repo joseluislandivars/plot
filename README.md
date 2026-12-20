@@ -51,6 +51,17 @@ The table marks extended searches. Downloads include the search length used for 
 
 Cover and area can change independently. Short green plants can contribute to cover while falling below the height threshold for area. Review flags for missing canopy, clipping, limited valid data, and plots outside the image.
 
+A pixel counts as canopy only when Canopeo marks it as vegetation **and** its height is at least the minimum height. The plot interior is always kept; only the extra search ring around each plot is kept clear of neighboring plots. Length and width follow the plot axes, and the reported distances are geodesic meters on WGS84. If the canopy height model uses a different coordinate system, it is sampled onto the mosaic grid. A mosaic in geographic coordinates (degrees) is refused.
+
+**Result flags**
+
+| Flag | Meaning |
+| --- | --- |
+| **No canopy** | Nothing in the plot passed the canopy filters. |
+| **May be clipped** | The canopy reaches the end of the search. |
+| **Low valid data** | Less than half of the search has usable pixels. |
+| **Outside the mosaic** | The search missed the image. |
+
 Add more image pairs to compare flights. Export the selected results as CSV, Excel, GeoJSON, or a zipped shapefile. Spatial exports can include length lines.
 
 <details>

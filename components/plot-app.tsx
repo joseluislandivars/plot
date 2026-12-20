@@ -88,7 +88,6 @@ export function PlotApp() {
   const [mapMenuOpen, setMapMenuOpen] = useState(false);
   const [basemap, setBasemap] = useState<BasemapId>("satellite");
   const [zoom, setZoom] = useState<{ dir: 1 | -1; n: number } | null>(null);
-  const [helpOpen, setHelpOpen] = useState(false);
   const [gcpOpen, setGcpOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const workerRef = useRef<Worker | null>(null);
@@ -399,9 +398,6 @@ export function PlotApp() {
               </div>
             )}
           </div>
-          <button type="button" className="glass h-10 rounded-2xl px-3 text-sm" onClick={() => setHelpOpen(true)}>
-            {t("Help")}
-          </button>
         </div>
         <PreviewProgress />
       </div>
@@ -500,7 +496,7 @@ export function PlotApp() {
                 </label>
               </div>
               <details className="mt-2 rounded-2xl bg-black/[0.03] px-3 py-2 text-sm">
-                <summary className="cursor-pointer">{t("Advanced")}</summary>
+                <summary className="cursor-pointer"><span className="inline-flex items-center">{t("Advanced")}<ParameterInfo text={t("Plot retries clipped ends without entering neighboring searches. Turn this off in Advanced for a fixed length.")} /></span></summary>
                 <label className="mt-2 flex items-center gap-2 text-[13px]">
                   <input type="checkbox" checked={autoExtend} onChange={event => setAutoExtend(event.target.checked)} />
                   {t("Extend clipped searches automatically")}
@@ -565,7 +561,7 @@ export function PlotApp() {
                         <th className="py-1 pr-2 font-medium">{t("Width")} (m)</th>
                         <th className="py-1 pr-2 font-medium">{t("Area")} (m²)</th>
                         <th className="py-1 pr-2 font-medium">{t("Cover")} (%)</th>
-                        <th className="py-1 font-medium">{t("Flags")}</th>
+                        <th className="py-1 font-medium"><span className="flex items-center">{t("Flags")}<ParameterInfo text={t("No canopy: nothing passed the filters. May be clipped: the canopy reaches the end of the search. Low valid data: less than half of the search has usable pixels. Outside the mosaic: the search missed the image.")} /></span></th>
                       </tr>
                     </thead>
                     <tbody>
@@ -639,29 +635,6 @@ export function PlotApp() {
           </div>
         </div>
       ) : null}
-      {helpOpen ? (
-        <div className="absolute inset-0 z-40 grid place-items-center bg-black/20 p-4" onClick={() => setHelpOpen(false)}>
-          <div className="glass max-h-[80dvh] max-w-md overflow-auto rounded-3xl p-5" role="dialog" aria-labelledby="help-title" onClick={(event) => event.stopPropagation()}>
-            <h2 id="help-title" className="text-base font-semibold">{t("Method")}</h2>
-            <ul className="mt-2 flex list-disc flex-col gap-2 pl-4 text-sm leading-snug">
-              <li>{t("A pixel is canopy when Canopeo marks vegetation and the height is at least the minimum.")}</li>
-              <li>{t("The plot interior is always kept. Only the extra search ring is kept clear of neighbors.")}</li>
-              <li>{t("Length and width follow the plot axes. The reported distances are geodesic metres on WGS84.")}</li>
-              <li>{t("Area is the canopy pixel count times the pixel area. Cover is the vegetation share of the usable pixels.")}</li>
-              <li>{t("The mosaic must use a projected CRS in metres. A geographic mosaic is refused.")}</li>
-              <li>{t("A height model in another CRS is sampled onto the mosaic grid.")}</li>
-              <li>{t("Custom uses plot dimensions, pixel size and sampled heights of green pixels. It suggests one set of values for all pairs.")}</li>
-              <li>{t("Rice is 0.30 m height, 0.5 m buffer, and 7 m search. Peanut is 0.05 m, 1 m, and 7 m.")}</li>
-              <li>{t("No canopy means nothing passed the filters.")}</li>
-              <li>{t("Plot retries clipped ends without entering neighboring searches. Turn this off in Advanced for a fixed length.")}</li>
-              <li>{t("May be clipped means the canopy reaches the end of the search.")}</li>
-              <li>{t("Low valid data means less than half of the search has usable pixels.")}</li>
-              <li>{t("Outside the mosaic means the search missed the image.")}</li>
-            </ul>
-            <Button className="mt-4" onClick={() => setHelpOpen(false)}>{t("Close")}</Button>
-          </div>
-        </div>
-      ) : null}
     </main>
   );
 
@@ -686,6 +659,16 @@ function ParameterInfo({ text }: { text: string }) {
   const pinned = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLSpanElement>(null);
+  // Keep the popover on screen when the icon sits near the bottom edge.
+  useEffect(() => {
+    const tip = popup.current;
+    const rect = trigger.current?.getBoundingClientRect();
+    if (!open || !tip || !rect) return;
+    const height = tip.offsetHeight;
+    if (position.top + height > window.innerHeight - 8 && rect.top - height - 2 >= 8) {
+      setPosition((current) => ({ ...current, top: rect.top - height - 2 }));
+    }
+  }, [open, position.top]);
   const show = () => { const rect = trigger.current?.getBoundingClientRect(); if (rect) setPosition({ left: Math.max(8, Math.min(rect.left, window.innerWidth - 240)), top: rect.bottom + 2 }); setOpen(true); };
   const close = () => { if (!pinned.current) setOpen(false); };
   useEffect(() => {
