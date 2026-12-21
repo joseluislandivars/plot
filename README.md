@@ -86,3 +86,7 @@ The preview image and walkthrough use a subset of the [PHENOWEX drone dataset](h
 ## How to cite
 
 Jose L. Landivar Scott (2026). *Plot* ([v1.0.0](https://github.com/joseluislandivars/plot/releases/tag/v1.0.0)).
+
+## Support
+
+- **Stars:** If you find this tool useful, please click the ⭐ **Star** button at the top of this GitHub page!
