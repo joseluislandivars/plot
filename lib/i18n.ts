@@ -56,7 +56,6 @@ export const ES: Record<string, string> = {
   "Cancel": "Cancelar",
   "Replace": "Cambiar",
   Language: "Idioma",
-  "Measure canopy length, width, area, and cover.": "Mide largo, ancho, área y cobertura del dosel.",
   "Files stay in this browser.": "Los archivos se quedan en este navegador.",
   "Measure canopy length, width, area, and cover from a local orthomosaic and canopy height model. Files stay in this browser.":
     "Mide largo, ancho, área y cobertura del dosel con un ortomosaico y un modelo de altura locales. Los archivos se quedan en este navegador.",
@@ -219,7 +218,6 @@ export const PT: Record<string, string> = {
   "Plot is a personal project and is not affiliated with or endorsed by Texas A&M AgriLife Research.": "Plot é um projeto pessoal e não é afiliado nem endossado pela Texas A&M AgriLife Research.",
   "Map unavailable. Measurements and downloads still work.": "Mapa indisponível. Ainda é possível medir e baixar os resultados.",
   "Language": "Idioma",
-  "Measure canopy length, width, area, and cover.": "Meça comprimento, largura, área e cobertura do dossel.",
   "Files stay in this browser.": "Os arquivos ficam no navegador.",
   "Measure canopy length, width, area, and cover from a local orthomosaic and canopy height model. Files stay in this browser.": "Meça comprimento, largura, área e cobertura do dossel com um ortomosaico e um modelo de altura locais. Os arquivos ficam no navegador.",
   "Plots": "Parcelas",

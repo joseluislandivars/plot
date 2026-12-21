@@ -390,10 +390,7 @@ export function PlotApp() {
       <MapCanvas basemap={basemap} plots={result ? mapData.plots : outlines} canopy={mapData.canopy} lines={mapData.lines} image={image} fitKey={fitKey} zoom={zoom} onSelect={setSelected} />
       <div className="map-chrome">
         <div className="brand-bar glass pointer-events-auto flex items-center gap-2 pl-4 pr-2 py-2">
-          <div className="min-w-0">
-            <div className="text-[15px] font-semibold tracking-tight">Plot</div>
-            <p className="text-xs text-muted">{t("Measure canopy length, width, area, and cover.")}</p>
-          </div>
+          <div className="text-[15px] font-semibold tracking-tight">Plot</div>
           <LanguageToggle />
         </div>
         <div className="map-toolbar pointer-events-auto flex gap-2">
