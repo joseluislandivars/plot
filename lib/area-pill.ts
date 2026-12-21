@@ -86,6 +86,8 @@ const NUMBER_LOCALES = { en: "en-US", es: "es-ES", pt: "pt-BR" } as const;
 
 export function formatFieldArea(acres: number, locale: "en" | "es" | "pt", metric = locale !== "en"): string {
   const value = metric ? acres / ACRES_PER_HECTARE : acres;
-  const digits = value >= 100 ? 0 : 1;
-  return value.toLocaleString(NUMBER_LOCALES[locale], { maximumFractionDigits: digits }) + (metric ? " ha" : " acres");
+  // Preserve small research plots without showing a nonzero area as zero.
+  const digits = value >= 100 ? 0 : value >= 1 ? 1 : 3;
+  const small = value > 0 && value < 0.001;
+  return (small ? "<" : "") + (small ? 0.001 : value).toLocaleString(NUMBER_LOCALES[locale], { maximumFractionDigits: digits }) + (metric ? " ha" : " acres");
 }

@@ -14,6 +14,13 @@ describe("boundary pill", () => {
     expect(formatFieldArea(42.2, "pt")).toBe("17,1 ha");
   });
 
+  it("keeps sub-hectare trials visible in the selected system regardless of language", () => {
+    expect(formatFieldArea(0.1, "en", true)).toBe("0.04 ha");
+    expect(formatFieldArea(0.1, "pt", false)).toBe("0,1 acres");
+    expect(formatFieldArea(0.0001, "es", true)).toBe("<0,001 ha");
+    expect(formatFieldArea(0, "en", true)).toBe("0 ha");
+  });
+
   it("measures the boundary area and its center", () => {
     const summary = summarizeAreas([square(-97.7, 27.66)])!;
     expect(summary.center[0]).toBeCloseTo(-97.695, 5);
