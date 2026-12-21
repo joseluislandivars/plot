@@ -5,6 +5,8 @@ import proj4 from "proj4";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { toast, Toaster } from "sonner";
+import { UnitPicker } from "@/components/unit-picker";
+import { displayValue, factor, guidance, inputText, type Unit } from "@/lib/units";
 import { AreaPill } from "@/components/area-pill";
 import { summarizeAreas } from "@/lib/area-pill";
 import { LocalRun } from "@/components/local-run";
@@ -32,6 +34,7 @@ type Preset = "rice" | "peanut" | "custom";
 const emptyCollection = (): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features: [] });
 
 export function PlotApp() {
+  const [unit, setUnit] = useState<Unit>("m");
   const t = useT();
   const fillText = useFill();
   useDocumentLanguage();
@@ -378,16 +381,16 @@ export function PlotApp() {
     if (!result) return;
     const rows = rowsFrom(visible);
     const stem = fileStem(fieldName);
-    if (kind === "csv") saveText(`${stem}.csv`, csvText(rows), "text/csv");
-    if (kind === "geojson") saveText(`${stem}.geojson`, geojsonText(rows, result.crs, includeLines), "application/geo+json");
-    if (kind === "xlsx") saveBlob(`${stem}.xlsx`, await xlsxBlob(rows));
-    if (kind === "shp") saveBlob(`${stem}.zip`, await shapefileZip(rows, result.crs, includeLines));
+    if (kind === "csv") saveText(`${stem}.csv`, csvText(rows, unit), "text/csv");
+    if (kind === "geojson") saveText(`${stem}.geojson`, geojsonText(rows, result.crs, includeLines, unit), "application/geo+json");
+    if (kind === "xlsx") saveBlob(`${stem}.xlsx`, await xlsxBlob(rows, unit));
+    if (kind === "shp") saveBlob(`${stem}.zip`, await shapefileZip(rows, result.crs, includeLines, unit));
   }
 
   return (
     <main className="relative h-dvh">
       <Toaster theme="light" position="top-center" />
-      <MapCanvas basemap={basemap} plots={result ? mapData.plots : outlines} canopy={mapData.canopy} lines={mapData.lines} image={image} fitKey={fitKey} zoom={zoom} onSelect={setSelected} />
+      <MapCanvas metric={unit === "m"} basemap={basemap} plots={result ? mapData.plots : outlines} canopy={mapData.canopy} lines={mapData.lines} image={image} fitKey={fitKey} zoom={zoom} onSelect={setSelected} />
       <div className="map-chrome">
         <div className="language-pill glass pointer-events-auto w-fit rounded-full p-[5px]">
           <LanguageToggle className="bg-transparent" />
@@ -425,6 +428,7 @@ export function PlotApp() {
             <span className="text-xs text-muted">{t("Files stay in this browser.")}</span>
           </div>
           <LocalRun />
+          <UnitPicker unit={unit} change={setUnit} />
           <fieldset disabled={running || loading} onChangeCapture={() => setResult(null)}>
             {!boundary && pairs.length === 1 && !pairs[0].rgb && !pairs[0].chm && (
               <div className="px-4 pt-2">
@@ -509,9 +513,9 @@ export function PlotApp() {
                 </p>
               ) : null}
               <div className="grid grid-cols-2 min-[470px]:grid-cols-3 gap-x-2 gap-y-1">
-                <NumberField label={t("Minimum height (m)")} hint={t("Pixels at or above this height are kept.")} value={field("minHeightM")} onChange={(value) => editSetting("minHeightM", value)} />
-                <NumberField label={t("Buffer (m)")} hint={t("Extra distance around each plot before the length search.")} value={field("bufferM")} onChange={(value) => editSetting("bufferM", value)} />
-                <NumberField label={t("Search length (m)")} hint={autoExtend ? t("Starting length. Plot can extend clipped ends.") : t("Long-axis distance centered on the plot.")} value={field("searchLengthM")} onChange={(value) => editSetting("searchLengthM", value)} />
+                <NumberField unit={unit} label={t("Minimum height (m)")} hint={t("Pixels at or above this height are kept.")} value={field("minHeightM")} onChange={(value) => editSetting("minHeightM", value)} />
+                <NumberField unit={unit} label={t("Buffer (m)")} hint={t("Extra distance around each plot before the length search.")} value={field("bufferM")} onChange={(value) => editSetting("bufferM", value)} />
+                <NumberField unit={unit} label={t("Search length (m)")} hint={autoExtend ? t("Starting length. Plot can extend clipped ends.") : t("Long-axis distance centered on the plot.")} value={field("searchLengthM")} onChange={(value) => editSetting("searchLengthM", value)} />
                 <label className="field col-span-full">
                   <span className="flex items-center">{t("Field name")}<ParameterInfo text={t("Optional label copied into the results.")} /></span>
                   <input type="text" value={fieldName} maxLength={80} onChange={(event) => setFieldName(event.target.value)} />
@@ -524,9 +528,9 @@ export function PlotApp() {
                   {t("Extend clipped searches automatically")}
                 </label>
                 <div className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1">
-                  <NumberField label={t("Seed inset (m)")} hint={t("How far inside the plot the seed sits.")} value={field("seedInsetM")} onChange={(value) => editSetting("seedInsetM", value)} />
-                  <NumberField label={t("Bridge radius (m)")} hint={t("Joins nearby canopy pixels for grouping only.")} value={field("bridgeRadiusM")} onChange={(value) => editSetting("bridgeRadiusM", value)} />
-                  <NumberField label={t("Minimum component (m²)")} hint={t("Drops pieces smaller than this area.")} value={field("minComponentM2")} onChange={(value) => editSetting("minComponentM2", value)} />
+                  <NumberField unit={unit} label={t("Seed inset (m)")} hint={t("How far inside the plot the seed sits.")} value={field("seedInsetM")} onChange={(value) => editSetting("seedInsetM", value)} />
+                  <NumberField unit={unit} label={t("Bridge radius (m)")} hint={t("Joins nearby canopy pixels for grouping only.")} value={field("bridgeRadiusM")} onChange={(value) => editSetting("bridgeRadiusM", value)} />
+                  <NumberField unit={unit} label={t("Minimum component (m²)")} hint={t("Drops pieces smaller than this area.")} value={field("minComponentM2")} onChange={(value) => editSetting("minComponentM2", value)} />
                 </div>
               </details>
             </div>
@@ -557,7 +561,7 @@ export function PlotApp() {
             <div className="border-t border-black/5 px-4 py-3">
               <div className="mb-2 flex items-center justify-between">
                 <h2 className="text-sm font-medium">{t("Results")}</h2>
-                {median != null ? <span className="text-xs text-muted">{fillText("Median length {m} m", { m: median.toFixed(2) })}</span> : null}
+                {median != null ? <span className="text-xs text-muted">{fillText("Median length {m} m", { m: (median * factor(unit)).toFixed(2) }).replace(/ m$/, " " + unit)}</span> : null}
               </div>
               {mapNote ? <p className="mb-2 text-xs text-muted">{t(mapNote)}</p> : null}
               {result && mosaics.length > 1 ? (
@@ -579,9 +583,9 @@ export function PlotApp() {
                     <thead className="sticky top-0 bg-white/90 text-xs text-muted">
                       <tr>
                         <th className="py-1 pr-2 font-medium">{t("Plot id")}</th>
-                        <th className="py-1 pr-2 font-medium">{t("Length")} (m)</th>
-                        <th className="py-1 pr-2 font-medium">{t("Width")} (m)</th>
-                        <th className="py-1 pr-2 font-medium">{t("Area")} (m²)</th>
+                        <th className="py-1 pr-2 font-medium">{t("Length")} ({unit})</th>
+                        <th className="py-1 pr-2 font-medium">{t("Width")} ({unit})</th>
+                        <th className="py-1 pr-2 font-medium">{t("Area")} ({unit}²)</th>
                         <th className="py-1 pr-2 font-medium">{t("Cover")} (%)</th>
                         <th className="py-1 font-medium"><span className="flex items-center">{t("Flags")}<ParameterInfo text={t("No canopy: nothing passed the filters. May be clipped: the canopy reaches the end of the search. Low valid data: less than half of the search has usable pixels. Outside the mosaic: the search missed the image.")} /></span></th>
                       </tr>
@@ -592,14 +596,14 @@ export function PlotApp() {
                         return (
                           <tr key={key} className={selected === key ? "bg-blue/10" : undefined} onClick={() => setSelected(key)}>
                             <td className="border-t border-black/5 py-1 pr-2">{plot.id}</td>
-                            <td className="border-t border-black/5 py-1 pr-2 tabular-nums">{formatNum(plot.lengthM, 3)}</td>
-                            <td className="border-t border-black/5 py-1 pr-2 tabular-nums">{formatNum(plot.widthM, 3)}</td>
-                            <td className="border-t border-black/5 py-1 pr-2 tabular-nums">{formatNum(plot.areaM2, 2)}</td>
+                            <td className="border-t border-black/5 py-1 pr-2 tabular-nums">{formatNum(displayValue(plot.lengthM, unit), 3)}</td>
+                            <td className="border-t border-black/5 py-1 pr-2 tabular-nums">{formatNum(displayValue(plot.widthM, unit), 3)}</td>
+                            <td className="border-t border-black/5 py-1 pr-2 tabular-nums">{formatNum(displayValue(plot.areaM2, unit, true), 2)}</td>
                             <td className="border-t border-black/5 py-1 pr-2 tabular-nums">{formatNum(plot.coverPct, 1)}</td>
                             <td className="border-t border-black/5 py-1 text-xs text-muted">
                               {plot.flags.map((flag) => t(FLAG_LABEL[flag] ?? flag)).join("; ")}
                               {plot.searchLengthM > parseDecimal(field("searchLengthM")) && (
-                                <div className="whitespace-nowrap">{fillText("Search extended to {m} m", { m: formatNum(plot.searchLengthM, 3) })}</div>
+                                <div className="whitespace-nowrap">{fillText("Search extended to {m} m", { m: formatNum(displayValue(plot.searchLengthM, unit), 3) }).replace(/ m$/, " " + unit)}</div>
                               )}
                             </td>
                           </tr>
@@ -631,7 +635,7 @@ export function PlotApp() {
       </div>
       {areaSummary ? (
         <div className="map-dock">
-          <AreaPill label={t("Field")} summary={areaSummary} />
+          <AreaPill metric={unit === "m"} label={t("Field")} summary={areaSummary} />
         </div>
       ) : null}
       <div className="map-legend pointer-events-none absolute z-20 items-center rounded-full bg-white/90 px-3 text-xs text-ink shadow">
@@ -647,8 +651,8 @@ export function PlotApp() {
           <div className="glass max-h-[80dvh] max-w-md overflow-auto rounded-3xl p-5" role="dialog" aria-labelledby="gcp-title" onClick={(event) => event.stopPropagation()}>
             <h2 id="gcp-title" className="text-base font-semibold">{t("Ground control")}</h2>
             <ul className="mt-2 flex list-disc flex-col gap-2 pl-4 text-sm leading-snug">
-              <li>{t("A phone GPS is typically off by 3–5 m or more. That is not enough for canopy measurements.")}</li>
-              <li>{t("Survey GCPs with a GNSS receiver and RTK, on a tripod over the target center (for example an Emlid RS2+). That typically gets about 1–2 cm horizontal and 2–3 cm vertical.")}</li>
+              <li>{guidance(t("A phone GPS is typically off by 3–5 m or more. That is not enough for canopy measurements."), unit)}</li>
+              <li>{guidance(t("Survey GCPs with a GNSS receiver and RTK, on a tripod over the target center (for example an Emlid RS2+). That typically gets about 1–2 cm horizontal and 2–3 cm vertical."), unit)}</li>
               <li>{t("One correction service is u-blox Thingstream PointPerfect Flex, which sends RTCM over NTRIP/IP. That is only a suggestion.")}</li>
               <li>{t("Without a GNSS receiver, keep the GCPs in the same spots and process every flight with the same GCP coordinate file; the dates will line up with each other, but not with true ground positions.")}</li>
               <li>{t("Even with an RTK drone, survey a few targets with GNSS on a tripod and use them as checkpoints; it's the standard way to verify the map's accuracy.")}</li>
@@ -721,11 +725,20 @@ function FileSlot({ label, hint, file, accept, onFile }: { label: string; hint: 
   );
 }
 
-function NumberField({ label, hint, value, onChange }: { label: string; hint: string; value: string; onChange: (value: string) => void }) {
+function NumberField({ label, hint, value, onChange, unit }: { unit: Unit; label: string; hint: string; value: string; onChange: (value: string) => void }) {
+  const scale = factor(unit, label.includes("²"));
+  // Keep incomplete decimals while typing. Never use rounded display text to switch units.
+  const [draft, setDraft] = useState<{ text: string; source: string; unit: Unit } | null>(null);
+  const text = draft?.source === value && draft.unit === unit ? draft.text : inputText(parseDecimal(value), scale);
   return (
     <label className="field">
-      <span className="flex items-center">{label}<ParameterInfo text={hint} /></span>
-      <input type="text" value={value} inputMode="decimal" onChange={(event) => onChange(event.target.value)} />
+      <span className="flex items-center">{label.replace("(m", "(" + unit)}<ParameterInfo text={hint} /></span>
+      <input type="text" value={text} inputMode="decimal" onBlur={() => setDraft(null)} onChange={(event) => {
+        const text = event.target.value;
+        const source = text.trim() ? String(parseDecimal(text) / scale) : "";
+        setDraft({ text, source, unit });
+        onChange(source);
+      }} />
     </label>
   );
 }

@@ -84,9 +84,7 @@ export function formatCoordinates([lng, lat]: readonly [number, number]): string
 
 const NUMBER_LOCALES = { en: "en-US", es: "es-ES", pt: "pt-BR" } as const;
 
-/** Boundary area in the pill: acres in English, hectares ("ha") in Spanish and Portuguese, same as FieldYield. */
-export function formatFieldArea(acres: number, locale: "en" | "es" | "pt"): string {
-  const metric = locale !== "en";
+export function formatFieldArea(acres: number, locale: "en" | "es" | "pt", metric = locale !== "en"): string {
   const value = metric ? acres / ACRES_PER_HECTARE : acres;
   const digits = value >= 100 ? 0 : 1;
   return value.toLocaleString(NUMBER_LOCALES[locale], { maximumFractionDigits: digits }) + (metric ? " ha" : " acres");

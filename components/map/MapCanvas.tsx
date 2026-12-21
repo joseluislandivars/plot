@@ -2,7 +2,7 @@
 
 import * as maplibregl from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
-import { useLocale, useT } from "@/components/locale";
+import { useT } from "@/components/locale";
 import { BASEMAPS, type BasemapId } from "@/components/map/basemaps";
 import "maplibre-gl/dist/maplibre-gl.css";
 
@@ -14,6 +14,7 @@ export type MapImage = {
 };
 
 type Props = {
+  metric: boolean;
   basemap: BasemapId;
   plots: GeoJSON.FeatureCollection | null;
   canopy: GeoJSON.FeatureCollection | null;
@@ -39,17 +40,16 @@ function fieldPadding() {
   };
 }
 
-export function MapCanvas({ basemap, plots, canopy, lines, image, fitKey, zoom, onSelect }: Props) {
+export function MapCanvas({ metric, basemap, plots, canopy, lines, image, fitKey, zoom, onSelect }: Props) {
   const t = useT();
   const node = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const scaleRef = useRef<maplibregl.ScaleControl | null>(null);
-  const locale = useLocale();
-  const localeRef = useRef(locale);
-  // Keep the latest locale available to the map setup effect without updating a ref during render.
-  useEffect(() => { localeRef.current = locale; }, [locale]);
+  const metricRef = useRef(metric);
+  // Keep the latest unit available to the map setup effect without updating a ref during render.
+  useEffect(() => { metricRef.current = metric; }, [metric]);
   const dataRef = useRef({ plots, canopy, lines, image });
-  useEffect(() => { scaleRef.current?.setUnit(locale === "en" ? "imperial" : "metric"); }, [locale]);
+  useEffect(() => { scaleRef.current?.setUnit(metric ? "metric" : "imperial"); }, [metric]);
   const geoRef = useRef({ plots, canopy, lines });
   const selectRef = useRef(onSelect);
   const fitted = useRef("");
@@ -81,7 +81,7 @@ export function MapCanvas({ basemap, plots, canopy, lines, image, fitKey, zoom, 
       setNoMap(true);
       return;
     }
-    const scale = new maplibregl.ScaleControl({ maxWidth: 120, unit: localeRef.current === "en" ? "imperial" : "metric" });
+    const scale = new maplibregl.ScaleControl({ maxWidth: 120, unit: metricRef.current ? "metric" : "imperial" });
     scaleRef.current = scale;
     map.addControl(scale, "bottom-left");
     map.on("click", "plots-fill", (event) => {

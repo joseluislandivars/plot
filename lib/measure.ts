@@ -99,22 +99,22 @@ export type RasterView = {
 
 export function assertParams(params: MeasureParams) {
   if (!Number.isFinite(params.minHeightM) || params.minHeightM <= 0) {
-    throw new PlotError("Minimum height must be a positive number of metres.");
+    throw new PlotError("Minimum height must be a positive number.");
   }
   if (!Number.isFinite(params.bufferM) || params.bufferM < 0) {
-    throw new PlotError("Buffer must be zero or greater, in metres.");
+    throw new PlotError("Buffer must be zero or greater.");
   }
   if (!Number.isFinite(params.searchLengthM) || params.searchLengthM <= 0) {
-    throw new PlotError("Search length must be a positive number of metres.");
+    throw new PlotError("Search length must be a positive number.");
   }
   if (!Number.isFinite(params.seedInsetM) || params.seedInsetM < 0) {
-    throw new PlotError("Seed inset must be zero or greater, in metres.");
+    throw new PlotError("Seed inset must be zero or greater.");
   }
   if (!Number.isFinite(params.bridgeRadiusM) || params.bridgeRadiusM < 0) {
-    throw new PlotError("Bridge radius must be zero or greater, in metres.");
+    throw new PlotError("Bridge radius must be zero or greater.");
   }
   if (!Number.isFinite(params.minComponentM2) || params.minComponentM2 <= 0) {
-    throw new PlotError("Minimum component area must be a positive number of square metres.");
+    throw new PlotError("Minimum component area must be a positive number.");
   }
 }
 

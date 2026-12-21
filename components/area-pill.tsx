@@ -4,8 +4,7 @@ import { useEffect, useState } from "react";
 import { useLocale, useT } from "@/components/locale";
 import { formatCoordinates, formatFieldArea, type AreaSummary } from "@/lib/area-pill";
 
-/** Bottom-left boundary pill, matching FieldYield: label · area (acres in English, ha otherwise) · copyable center coordinates. */
-export function AreaPill({ label, summary }: { label: string; summary: AreaSummary }) {
+export function AreaPill({ label, summary, metric }: { metric: boolean; label: string; summary: AreaSummary }) {
   const t = useT();
   const locale = useLocale();
   const coordinates = formatCoordinates(summary.center);
@@ -25,7 +24,7 @@ export function AreaPill({ label, summary }: { label: string; summary: AreaSumma
   }
   return (
     <div className="area-pill glass">
-      <span className="area-label">{label} · {formatFieldArea(summary.acres, locale)}</span>
+      <span className="area-label">{label} · {formatFieldArea(summary.acres, locale, metric)}</span>
       <span className="area-coords">
         <span aria-hidden="true">·</span>
         <button

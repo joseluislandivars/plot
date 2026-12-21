@@ -25,6 +25,7 @@ export function subscribeLocale(listener: () => void) {
 
 /** English source text to Latin American Spanish. The product name stays Plot. */
 export const ES: Record<string, string> = {
+  "Units": "Unidades", "Metric": "Métrico", "US customary": "Estadounidense",
   "Mosaic preview": "Vista previa del mosaico",
   "Extend clipped searches automatically": "Ampliar la búsqueda si hay recorte",
   "Starting length. Plot can extend clipped ends.": "Longitud inicial. Plot puede ampliar los extremos recortados.",
@@ -176,12 +177,12 @@ export const ES: Record<string, string> = {
   "No plot search region overlaps the RGB mosaic.": "Ninguna zona de búsqueda cae sobre el mosaico RGB.",
   "Original plot interiors overlap. Correct them before measuring.": "Los interiores de las parcelas se traslapan. Corrígelos antes de medir.",
   "At most 65534 plots can be measured in one file.": "Se pueden medir como máximo 65534 parcelas en un archivo.",
-  "Minimum height must be a positive number of metres.": "La altura mínima tiene que ser un número de metros mayor que cero.",
-  "Buffer must be zero or greater, in metres.": "El buffer tiene que ser cero o más, en metros.",
-  "Search length must be a positive number of metres.": "El largo de búsqueda tiene que ser un número de metros mayor que cero.",
-  "Seed inset must be zero or greater, in metres.": "El margen de la semilla tiene que ser cero o más, en metros.",
-  "Bridge radius must be zero or greater, in metres.": "El radio de puente tiene que ser cero o más, en metros.",
-  "Minimum component area must be a positive number of square metres.": "El área mínima del componente tiene que ser un número de metros cuadrados mayor que cero.",
+  "Minimum height must be a positive number.": "La altura mínima tiene que ser un número mayor que cero.",
+  "Buffer must be zero or greater.": "El buffer tiene que ser cero o más.",
+  "Search length must be a positive number.": "El largo de búsqueda tiene que ser un número mayor que cero.",
+  "Seed inset must be zero or greater.": "El margen de la semilla tiene que ser cero o más.",
+  "Bridge radius must be zero or greater.": "El radio de puente tiene que ser cero o más.",
+  "Minimum component area must be a positive number.": "El área mínima del componente tiene que ser un número mayor que cero.",
   "Search region has zero length.": "La zona de búsqueda tiene largo cero.",
   "The run failed.": "La medición falló.",
   "Each pair needs an RGB mosaic and a canopy height model.": "Cada par necesita un mosaico RGB y un modelo de altura del dosel.",
@@ -197,6 +198,7 @@ export const ES: Record<string, string> = {
 };
 
 export const PT: Record<string, string> = {
+  "Units": "Unidades", "Metric": "Métrico", "US customary": "Americano",
   "Mosaic preview": "Prévia do mosaico",
   "Extend clipped searches automatically": "Ampliar a busca se houver corte",
   "Starting length. Plot can extend clipped ends.": "Comprimento inicial. O Plot pode ampliar as extremidades cortadas.",
@@ -325,12 +327,12 @@ export const PT: Record<string, string> = {
   "No plot search region overlaps the RGB mosaic.": "Nenhuma área de busca intersecta o mosaico RGB.",
   "Original plot interiors overlap. Correct them before measuring.": "Há sobreposição entre parcelas originais. Corrija os limites antes de medir.",
   "At most 65534 plots can be measured in one file.": "Um arquivo pode conter no máximo 65534 parcelas.",
-  "Minimum height must be a positive number of metres.": "A altura mínima deve ser maior que zero, em metros.",
-  "Buffer must be zero or greater, in metres.": "A margem deve ser zero ou maior, em metros.",
-  "Search length must be a positive number of metres.": "O comprimento de busca deve ser maior que zero, em metros.",
-  "Seed inset must be zero or greater, in metres.": "O recuo do núcleo deve ser zero ou maior, em metros.",
-  "Bridge radius must be zero or greater, in metres.": "O raio de conexão deve ser zero ou maior, em metros.",
-  "Minimum component area must be a positive number of square metres.": "A área mínima do grupo deve ser maior que zero, em metros quadrados.",
+  "Minimum height must be a positive number.": "A altura mínima deve ser maior que zero.",
+  "Buffer must be zero or greater.": "A margem deve ser zero ou maior.",
+  "Search length must be a positive number.": "O comprimento de busca deve ser maior que zero.",
+  "Seed inset must be zero or greater.": "O recuo do núcleo deve ser zero ou maior.",
+  "Bridge radius must be zero or greater.": "O raio de conexão deve ser zero ou maior.",
+  "Minimum component area must be a positive number.": "A área mínima do grupo deve ser maior que zero.",
   "Search region has zero length.": "A região de busca tem comprimento zero.",
   "The run failed.": "Falha na medição.",
   "Each pair needs an RGB mosaic and a canopy height model.": "Cada par exige um mosaico RGB e um modelo de altura do dossel.",

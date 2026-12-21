@@ -1,3 +1,4 @@
+import { displayValue, type Unit } from "@/lib/units";
 import JSZip from "jszip";
 import { prjText, type Crs } from "@/lib/crs";
 import { isEmptyGeom, type Geom, type Position, type Ring } from "@/lib/geometry";
@@ -48,12 +49,17 @@ export function rowsFrom(plots: ResultPlot[]): TableRow[] {
   });
 }
 
-export function extraKeys(rows: TableRow[]) {
+function column(name: string, unit: Unit) {
+  return name.replace(/_m(2?)$/i, (_, square) => "_" + (name.endsWith("M" + square) ? unit.toUpperCase() : unit) + square);
+}
+
+export function extraKeys(rows: TableRow[], unit: Unit = "m") {
+  const reserved = new Set(BASE.map(key => column(key, unit)));
   const keys: string[] = [];
   const seen = new Set<string>();
   for (const row of rows) {
     for (const key of Object.keys(row.extra)) {
-      if (seen.has(key) || BASE.includes(key as (typeof BASE)[number])) continue;
+      if (seen.has(key) || reserved.has(key)) continue;
       seen.add(key);
       keys.push(key);
     }
@@ -61,10 +67,10 @@ export function extraKeys(rows: TableRow[]) {
   return keys;
 }
 
-export function csvText(rows: TableRow[]) {
-  const extras = extraKeys(rows);
-  const header = [...BASE, ...extras];
-  const lines = [header.join(",")];
+export function csvText(rows: TableRow[], unit: Unit = "m") {
+  const extras = extraKeys(rows, unit);
+  const header = [...BASE.map(key => column(key, unit)), ...extras];
+  const lines = [header.map(csvCell).join(",")];
   for (const row of rows) {
     const values = [
       row.plot_id,
@@ -72,12 +78,12 @@ export function csvText(rows: TableRow[]) {
       row.col,
       row.field,
       row.mosaic,
-      num(row.area_m2, 4),
+      num(displayValue(row.area_m2, unit, true), 4),
       num(row.canopy_cover_pct, 4),
-      num(row.plot_length_m, 4),
-      num(row.plot_width_m, 4),
+      num(displayValue(row.plot_length_m, unit), 4),
+      num(displayValue(row.plot_width_m, unit), 4),
       row.flags,
-      num(row.search_length_m, 3),
+      num(displayValue(row.search_length_m, unit), 3),
       ...extras.map((key) => row.extra[key] ?? ""),
     ];
     lines.push(values.map(csvCell).join(","));
@@ -85,21 +91,21 @@ export function csvText(rows: TableRow[]) {
   return `\uFEFF${lines.join("\n")}\n`;
 }
 
-export async function xlsxBlob(rows: TableRow[]) {
-  const extras = extraKeys(rows);
-  const header = [...BASE, ...extras];
+export async function xlsxBlob(rows: TableRow[], unit: Unit = "m") {
+  const extras = extraKeys(rows, unit);
+  const header = [...BASE.map(key => column(key, unit)), ...extras];
   const body = rows.map((row) => [
     row.plot_id,
     row.row,
     row.col,
     row.field,
     row.mosaic,
-    row.area_m2,
+    displayValue(row.area_m2, unit, true),
     row.canopy_cover_pct,
-    row.plot_length_m,
-    row.plot_width_m,
+    displayValue(row.plot_length_m, unit),
+    displayValue(row.plot_width_m, unit),
     row.flags,
-    row.search_length_m,
+    displayValue(row.search_length_m, unit),
     ...extras.map((key) => row.extra[key] ?? null),
   ]);
   const zip = new JSZip();
@@ -112,10 +118,10 @@ export async function xlsxBlob(rows: TableRow[]) {
   return zip.generateAsync({ type: "blob" });
 }
 
-export function geojsonText(rows: TableRow[], crs: Crs, includeLines: boolean) {
+export function geojsonText(rows: TableRow[], crs: Crs, includeLines: boolean, unit: Unit = "m") {
   const features = rows.map((row) => ({
     type: "Feature",
-    properties: propertiesOf(row, "plot"),
+    properties: propertiesOf(row, "plot", unit),
     geometry: row.plot,
   }));
   if (includeLines) {
@@ -123,7 +129,7 @@ export function geojsonText(rows: TableRow[], crs: Crs, includeLines: boolean) {
       if (!row.lengthLine) continue;
       features.push({
         type: "Feature",
-        properties: propertiesOf(row, "length"),
+        properties: propertiesOf(row, "length", unit),
         geometry: { type: "LineString", coordinates: row.lengthLine } as unknown as Geom,
       });
     }
@@ -140,13 +146,13 @@ export function geojsonText(rows: TableRow[], crs: Crs, includeLines: boolean) {
   );
 }
 
-export async function shapefileZip(rows: TableRow[], crs: Crs, includeLines: boolean) {
+export async function shapefileZip(rows: TableRow[], crs: Crs, includeLines: boolean, unit: Unit = "m") {
   const prj = prjText(crs);
   const zip = new JSZip();
-  addShape(zip, "plots", 5, rows.map((row) => ({ parts: ringsOf(row.plot), record: row })), prj);
+  addShape(zip, "plots", 5, rows.map((row) => ({ parts: ringsOf(row.plot), record: row })), prj, unit);
   if (includeLines) {
     const lines = rows.filter((row) => row.lengthLine);
-    addShape(zip, "plots_len", 3, lines.map((row) => ({ parts: [row.lengthLine as Ring], record: row })), prj);
+    addShape(zip, "plots_len", 3, lines.map((row) => ({ parts: [row.lengthLine as Ring], record: row })), prj, unit);
   }
   return zip.generateAsync({ type: "blob" });
 }
@@ -156,21 +162,21 @@ export function fileStem(field: string) {
   return (cleaned || "plots").slice(0, 40);
 }
 
-function propertiesOf(row: TableRow, kind: string) {
+function propertiesOf(row: TableRow, kind: string, unit: Unit) {
   return {
+    ...row.extra,
     kind,
     plot_id: row.plot_id,
     row: row.row,
     col: row.col,
     field: row.field,
     mosaic: row.mosaic,
-    area_m2: row.area_m2,
+    [column("area_m2", unit)]: displayValue(row.area_m2, unit, true),
     canopy_cover_pct: row.canopy_cover_pct,
-    plot_length_m: row.plot_length_m,
-    plot_width_m: row.plot_width_m,
-    ...row.extra,
+    [column("plot_length_m", unit)]: displayValue(row.plot_length_m, unit),
+    [column("plot_width_m", unit)]: displayValue(row.plot_width_m, unit),
     flags: row.flags,
-    search_length_m: row.search_length_m,
+    [column("search_length_m", unit)]: displayValue(row.search_length_m, unit),
   };
 }
 
@@ -191,11 +197,11 @@ function ringsOf(geom: Geom): Ring[] {
 
 type ShapePart = { parts: Ring[]; record: TableRow };
 
-function addShape(zip: JSZip, stem: string, shapeType: number, rows: ShapePart[], prj: string) {
+function addShape(zip: JSZip, stem: string, shapeType: number, rows: ShapePart[], prj: string, unit: Unit) {
   const records = rows.map((row) => row.parts.filter((part) => part.length >= 2));
   const shp = writeShp(records, shapeType);
   const shx = writeShx(records, shapeType);
-  const dbf = writeDbf(rows.map((row) => row.record));
+  const dbf = writeDbf(rows.map((row) => row.record), unit);
   zip.file(`${stem}.shp`, shp);
   zip.file(`${stem}.shx`, shx);
   zip.file(`${stem}.dbf`, dbf);
@@ -284,7 +290,7 @@ const DBF_FIELDS = [
   { name: "SEARCH_M", type: "N", size: 12, dec: 3 },
 ];
 
-function writeDbf(rows: TableRow[]) {
+function writeDbf(rows: TableRow[], unit: Unit = "m") {
   const headerLength = 32 + DBF_FIELDS.length * 32 + 1;
   const recordLength = 1 + DBF_FIELDS.reduce((sum, field) => sum + field.size, 0);
   const file = new Uint8Array(headerLength + rows.length * recordLength + 1);
@@ -300,7 +306,7 @@ function writeDbf(rows: TableRow[]) {
   file[29] = 0x57;
   DBF_FIELDS.forEach((field, index) => {
     const offset = 32 + index * 32;
-    writeAscii(file, field.name, offset, 11);
+    writeAscii(file, column(field.name, unit), offset, 11);
     file[offset + 11] = field.type.charCodeAt(0);
     file[offset + 16] = field.size;
     file[offset + 17] = field.dec;
@@ -315,12 +321,12 @@ function writeDbf(rows: TableRow[]) {
       row.col == null ? "" : String(row.col),
       row.field,
       row.mosaic,
-      num(row.area_m2, 4),
+      num(displayValue(row.area_m2, unit, true), 4),
       num(row.canopy_cover_pct, 2),
-      num(row.plot_length_m, 3),
-      num(row.plot_width_m, 3),
+      num(displayValue(row.plot_length_m, unit), 3),
+      num(displayValue(row.plot_width_m, unit), 3),
       row.flags,
-      num(row.search_length_m, 3),
+      num(displayValue(row.search_length_m, unit), 3),
     ];
     let cursor = offset + 1;
     DBF_FIELDS.forEach((field, fieldIndex) => {

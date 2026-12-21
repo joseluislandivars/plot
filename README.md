@@ -21,6 +21,8 @@ Your files stay on your computer. Choose **Map style → None** to work without 
 
 Large mosaics without built-in previews appear in sections as they load. The map shows preview progress separately from processing. For faster loading, copy files from a network drive to local storage. The preview does not change the source files or the data used for analysis.
 
+Choose **Units** to use metres, square metres and hectares or feet, square feet and acres. Switch at any time to update settings, results and downloads. Plot still expects projected input files and canopy heights in metres.
+
 ## Example output
 
 Select **Load sample field** to try the simulated data on the satellite map. To reproduce this chart, choose **Peanut → Measure**. The chart shows the third row of that 12-plot example. Plot R03_C04 has **7.20 m²** of canopy and **30.2%** green cover.
