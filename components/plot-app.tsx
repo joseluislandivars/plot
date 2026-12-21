@@ -389,9 +389,8 @@ export function PlotApp() {
       <Toaster theme="light" position="top-center" />
       <MapCanvas basemap={basemap} plots={result ? mapData.plots : outlines} canopy={mapData.canopy} lines={mapData.lines} image={image} fitKey={fitKey} zoom={zoom} onSelect={setSelected} />
       <div className="map-chrome">
-        <div className="brand-bar glass pointer-events-auto flex items-center gap-2 pl-4 pr-2 py-2">
-          <div className="text-[15px] font-semibold tracking-tight">Plot</div>
-          <LanguageToggle />
+        <div className="language-pill glass pointer-events-auto w-fit rounded-full p-[5px]">
+          <LanguageToggle className="bg-transparent" />
         </div>
         <div className="map-toolbar pointer-events-auto flex gap-2">
           <div className="map-tool-group glass flex h-10 overflow-hidden rounded-2xl">

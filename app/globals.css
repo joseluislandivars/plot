@@ -189,7 +189,6 @@ summary:focus-visible {
 }
 .local-run summary::-webkit-details-marker { display: none; }
 .map-chrome { z-index: 31; }
-.brand-bar { justify-content: space-between; border-radius: 24px; }
 @media (min-width: 768px) {
   .map-chrome { width: min(440px, calc(100vw - 508px)); }
 

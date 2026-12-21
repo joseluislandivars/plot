@@ -35,9 +35,9 @@ try {
   assert.equal(await page.getByText("Pair 1", { exact: true }).count(), 0);
   assert.equal(await page.getByLabel("RGB Orthomosaic", { exact: true }).count(), 1);
   for (const lang of ["pt", "es", "en"]) {
-    await page.locator(".brand-bar button").filter({ hasText: lang }).click();
+    await page.locator(".language-pill button").filter({ hasText: lang }).click();
     await page.waitForFunction((id) => document.documentElement.lang === id, lang);
-    assert.equal(await page.locator(".brand-bar [aria-pressed=true]").count(), 1);
+    assert.equal(await page.locator(".language-pill [aria-pressed=true]").count(), 1);
     assert.equal(await page.locator("footer strong").textContent(), "Jose L. Landivar Scott");
     assert.match(await page.locator("footer").textContent(), /Texas A&M AgriLife Research/);
   }
@@ -157,7 +157,9 @@ try {
   for (const width of [820, 375]) {
     await page.setViewportSize({ width, height: 760 });
     const sheet = await page.locator(".results-sheet").boundingBox();
-    const bar = await page.locator(".brand-bar").boundingBox();
+    const bar = await page.locator(".language-pill").boundingBox();
+    assert.ok(bar.width < 150 && bar.height <= 44);
+    assert.equal(await page.locator(".language-pill button").count(), 3);
     assert.ok(bar.x + bar.width <= sheet.x || bar.y + bar.height <= sheet.y);
     assert.ok(await page.locator(".results-sheet").evaluate((el) => el.scrollWidth <= el.clientWidth));
   }
