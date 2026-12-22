@@ -25,7 +25,7 @@ export function subscribeLocale(listener: () => void) {
 
 /** English source text to Latin American Spanish. The product name stays Plot. */
 export const ES: Record<string, string> = {
-  "Units": "Unidades", "Metric": "Métrico", "US customary": "Estadounidense",
+  "Units": "Unidades",
   "Mosaic preview": "Vista previa del mosaico",
   "Extend clipped searches automatically": "Ampliar la búsqueda si hay recorte",
   "Starting length. Plot can extend clipped ends.": "Longitud inicial. Plot puede ampliar los extremos recortados.",
@@ -46,8 +46,6 @@ export const ES: Record<string, string> = {
   "Developed by": "Desarrollado por",
   "Plot is a personal project and is not affiliated with or endorsed by Texas A&M AgriLife Research.": "Plot es un proyecto personal y no está afiliado ni respaldado por Texas A&M AgriLife Research.",
   "Map unavailable. Measurements and downloads still work.": "Mapa no disponible. Puedes medir y descargar los resultados.",
-  "Load sample field": "Cargar campo de ejemplo",
-  "Could not load the sample field. Try again.": "No se pudo cargar el campo de ejemplo. Inténtalo de nuevo.",
   "Running locally": "Ejecución local",
   "Large files? Run locally": "¿Archivos grandes? Ejecuta la aplicación localmente",
   "Your browser uses this computer’s memory and processor. For large fields, use a desktop and close unused tabs.": "El navegador usa la memoria y el procesador de este equipo. Para campos grandes, usa una computadora de escritorio y cierra las pestañas que no necesites.",
@@ -198,7 +196,7 @@ export const ES: Record<string, string> = {
 };
 
 export const PT: Record<string, string> = {
-  "Units": "Unidades", "Metric": "Métrico", "US customary": "Americano",
+  "Units": "Unidades",
   "Mosaic preview": "Prévia do mosaico",
   "Extend clipped searches automatically": "Ampliar a busca se houver corte",
   "Starting length. Plot can extend clipped ends.": "Comprimento inicial. O Plot pode ampliar as extremidades cortadas.",
@@ -342,8 +340,6 @@ export const PT: Record<string, string> = {
   "The raster could not be read.": "Não foi possível ler a imagem.",
   "A plot window is too large to read. Use coarser imagery or a shorter search.": "A janela de uma parcela é grande demais. Reduza a resolução ou o comprimento da busca.",
   "This coordinate system cannot be shown on the map. Downloads keep the mosaic coordinates.": "O mapa não suporta esse sistema. Os arquivos mantêm as coordenadas do mosaico.",
-  "Load sample field": "Carregar área de exemplo",
-  "Could not load the sample field. Try again.": "Não foi possível carregar a área de exemplo. Tente novamente.",
   "Running locally": "Executando localmente",
   "Large files? Run locally": "Arquivos grandes? Execute localmente",
   "Your browser uses this computer’s memory and processor. For large fields, use a desktop and close unused tabs.": "O navegador usa a memória e o processador deste computador. Para campos grandes, use um computador de mesa e feche as abas que não estiver usando.",

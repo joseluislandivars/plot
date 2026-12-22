@@ -13,8 +13,8 @@ export function UnitPicker({ unit, change }: { unit: Unit; change: (value: Unit)
         <span aria-hidden="true">{unit} · {unit}²</span>
         <ChevronDown aria-hidden="true" size={16} />
         <select aria-label={t("Units")} value={unit} onChange={event => change(event.target.value as Unit)}>
-          <option value="m">{t("Metric")} (m · m² · ha)</option>
-          <option value="ft">{t("US customary")} (ft · ft² · acres)</option>
+          <option value="ft">ft · ft² · acres</option>
+          <option value="m">m · m² · ha</option>
         </select>
       </span>
     </label>

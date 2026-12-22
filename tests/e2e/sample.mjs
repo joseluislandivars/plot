@@ -12,12 +12,11 @@ try {
   await page.goto(process.env.PLOT_BASE_URL ?? "http://127.0.0.1:4721");
   const button = (name) => page.getByRole("button", { name, exact: true });
   await page.getByText("Running locally").waitFor();
-  await button("Load sample field").click();
-  await page.getByText("Suggested from your files. Review or edit before measuring.", { exact: true }).waitFor();
-  await button("Measure").click();
-  await button("CSV").waitFor();
-  await button("Clear").click();
-  await button("Load sample field").waitFor();
+  const units = page.getByRole("combobox", { name: "Units", exact: true });
+  assert.equal(await units.inputValue(), "ft");
+  assert.deepEqual(await units.locator("option").allTextContents(), ["ft · ft² · acres", "m · m² · ha"]);
+  await units.selectOption("m");
+  assert.equal(await button("Load sample field").count(), 0);
   assert.equal(await page.getByRole("heading", { name: "Imagery" }).count(), 0);
   assert.equal(await page.getByText("Pair 1", { exact: true }).count(), 0);
   assert.equal(await page.getByText("Pixels at or above this height are kept.", { exact: true }).count(), 0);
@@ -149,7 +148,6 @@ try {
   const extended = page.locator("tbody tr").filter({ hasText: "Search extended to" });
   assert.equal(await extended.count(), 3);
   assert.equal(await extended.filter({ hasText: "May be clipped" }).count(), 0);
-  const units = page.getByRole("combobox", { name: "Units", exact: true });
   const first = page.locator(".field input").first();
   const metres = await first.inputValue();
   assert.equal(await units.inputValue(), "m");

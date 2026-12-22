@@ -34,7 +34,7 @@ type Preset = "rice" | "peanut" | "custom";
 const emptyCollection = (): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features: [] });
 
 export function PlotApp() {
-  const [unit, setUnit] = useState<Unit>("m");
+  const [unit, setUnit] = useState<Unit>("ft");
   const t = useT();
   const fillText = useFill();
   useDocumentLanguage();
@@ -142,26 +142,6 @@ export function PlotApp() {
     } catch (error) {
       setBoundary(null);
       toast.error(t(error instanceof Error ? error.message : "The run failed."));
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function loadSample() {
-    setLoading(true);
-    try {
-      const [plots, rgb, chm] = await Promise.all(["plots.geojson", "mosaic.tif", "height.tif"].map(async (name) => {
-        const response = await fetch("/sample/" + name);
-        if (!response.ok) throw new Error("sample");
-        return new File([await response.blob()], name);
-      }));
-      if (!await chooseBoundary(plots)) return;
-      setPairs([{ key: nextKey.current++, rgb, chm }]);
-      setBasemap("satellite");
-      setFieldName("");
-      applyPreset("custom");
-    } catch {
-      toast.error(t("Could not load the sample field. Try again."));
     } finally {
       setLoading(false);
     }
@@ -430,11 +410,6 @@ export function PlotApp() {
           <LocalRun />
           <UnitPicker unit={unit} change={setUnit} />
           <fieldset disabled={running || loading} onChangeCapture={() => setResult(null)}>
-            {!boundary && pairs.length === 1 && !pairs[0].rgb && !pairs[0].chm && (
-              <div className="px-4 pt-2">
-                <Button size="sm" variant="secondary" onClick={loadSample}>{t("Load sample field")}</Button>
-              </div>
-            )}
             <div className="flex flex-col gap-1 px-4 py-2">
               <FileSlot label={t("Boundary")} hint={t("GeoJSON or a zipped shapefile. Row and column become ids such as R01_C02.")} file={boundary} accept=".geojson,.json,.zip" onFile={(file) => void chooseBoundary(file)} />
               {plotCount != null ? <p className="text-xs text-muted">{fillText("{n} plots", { n: plotCount })}</p> : null}
