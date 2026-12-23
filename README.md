@@ -79,9 +79,19 @@ Run `npm run dev` for development, `npm test` for unit tests, and `npm run lint`
 
 Developed by **Jose L. Landivar Scott**. Plot is a personal project and is not affiliated with or endorsed by Texas A&M AgriLife Research. [MIT license](LICENSE).
 
-Green canopy cover classification uses the Canopeo method developed at Oklahoma State University by Patrignani, A., & Ochsner, T. E. (2015), *Canopeo: A Powerful New Tool for Measuring Fractional Green Canopy Cover*, Agronomy Journal, 107(6), 2312–2320 ([doi:10.2134/agronj15.0150](https://doi.org/10.2134/agronj15.0150)).
+## Research and sources
 
-The preview image and walkthrough use a subset of the [PHENOWEX drone dataset](https://doi.org/10.5281/zenodo.23529043) from Athalassa, Cyprus, by Sajjad et al. (2026), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The video uses the original plot boundaries and a canopy height model derived from the surface and terrain models.
+### Papers and books
+
+- Patrignani, A., & Ochsner, T. E. (2015). [Canopeo: A powerful new tool for measuring fractional green canopy cover](https://doi.org/10.2134/agronj15.0150). *Agronomy Journal*, 107(6), 2312–2320.
+
+  **Canopy cover.** Plot applies Oklahoma State University’s [RGB classification](lib/canopeo.ts) to drone imagery. Plot adds its own [height and connected-area filters](lib/measure.ts) for canopy dimensions.
+
+### Data and software
+
+- Sajjad, N., Kamilaris, A., Pallides, A., & Padubidri, C. (2026). [UAV-LiDAR dataset for high-throughput phenotyping of triticale and durum wheat genotypes in Athalassa, Cyprus (2024–2025)](https://doi.org/10.5281/zenodo.23529043). *Zenodo*, PHENOWEX dataset, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+  **Example imagery.** The preview and walkthrough use a subset of the drone data. The video uses the original plot boundaries and a canopy height model derived from the surface and terrain models. The [12-plot sample](public/sample/) is simulated.
 
 ## How to cite
 
