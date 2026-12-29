@@ -71,8 +71,8 @@ export function MapCanvas({ metric, basemap, plots, canopy, lines, image, fitKey
       map = new maplibregl.Map({
         container: node.current,
         style: BASEMAPS[basemap],
-        center: [-96.34, 30.6],
-        zoom: 12,
+        center: [-97.5611, 27.7786],
+        zoom: 2,
         attributionControl: { compact: true },
       });
     } catch {
