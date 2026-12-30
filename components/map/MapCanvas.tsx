@@ -1,4 +1,5 @@
 "use client";
+import { watchDetail } from "@/lib/detail";
 
 import * as maplibregl from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
@@ -9,6 +10,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 maplibregl.setWorkerUrl("/maplibre-gl-worker.mjs");
 
 export type MapImage = {
+  complete?: boolean;
   url: string;
   coordinates: [[number, number], [number, number], [number, number], [number, number]];
 };
@@ -19,6 +21,7 @@ type Props = {
   plots: GeoJSON.FeatureCollection | null;
   canopy: GeoJSON.FeatureCollection | null;
   lines: GeoJSON.FeatureCollection | null;
+  detailFile: File | null;
   image: MapImage | null;
   fitKey: string;
   zoom: { dir: 1 | -1; n: number } | null;
@@ -40,7 +43,7 @@ function fieldPadding() {
   };
 }
 
-export function MapCanvas({ metric, basemap, plots, canopy, lines, image, fitKey, zoom, onSelect }: Props) {
+export function MapCanvas({ detailFile, metric, basemap, plots, canopy, lines, image, fitKey, zoom, onSelect }: Props) {
   const t = useT();
   const node = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -169,6 +172,11 @@ export function MapCanvas({ metric, basemap, plots, canopy, lines, image, fitKey
     if (!zoom || !mapRef.current) return;
     mapRef.current.zoomTo(mapRef.current.getZoom() + zoom.dir, { duration: 200 });
   }, [zoom]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map && image && detailFile) return watchDetail(map, detailFile, image.coordinates, "ortho");
+  }, [image, detailFile]);
 
   if (noMap) return <div className="map-root absolute inset-0 flex items-center px-6 pb-[50dvh] text-sm text-muted md:pr-[500px] md:pb-0">{t("Map unavailable. Measurements and downloads still work.")}</div>;
   return <div ref={node} className="map-root" style={{ position: "absolute", inset: 0 }} data-sheet="open" />;

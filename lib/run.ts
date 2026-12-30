@@ -20,7 +20,7 @@ export type RunInput = {
   pairs: PairInput[];
 };
 
-export type ResultPlot = MeasuredPlot & { field: string; mosaic: string; pair: number };
+export type ResultPlot = MeasuredPlot & { field: string; mosaic: string; chm: string; pair: number };
 
 export type RunResult = {
   crs: Crs;
@@ -57,7 +57,7 @@ export async function runMeasurement(input: RunInput, onProgress: (pct: number, 
         k: pairIndex + 1, pairs: input.pairs.length, i: done, n: total,
       });
     }, () => onProgress(base + share * 0.12, "Reading the height model", {}));
-    for (const plot of measured.plots) results.push({ ...plot, field, mosaic: pair.name, pair: pairIndex });
+    for (const plot of measured.plots) results.push({ ...plot, field, mosaic: pair.name, chm: (pair.chm as File).name ?? "", pair: pairIndex });
     crs = measured.crs;
   }
   if (!crs) throw new PlotError("The run failed.");

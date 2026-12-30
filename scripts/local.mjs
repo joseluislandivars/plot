@@ -37,7 +37,18 @@ async function start() {
     lock.once("error", () => reject(new Error("This folder is already open. Check the other terminal window.")));
     lock.listen(socket, () => { lock.unref(); resolve(); });
   });
+  // Install handlers before setup so a normal stop during npm or the build
+  // also releases the folder lock. The shell execs this process on macOS.
+  let server;
+  let stopping = false;
+  const stop = () => {
+    stopping = true;
+    if (server) server.kill();
+    else lock.close();
+  };
   process.once("exit", () => lock.close());
+  process.once("SIGTERM", stop);
+  process.once("SIGINT", stop);
   const stamp = "node_modules/.installed-local";
   const dependencies = fingerprint(["package*.json", "scripts/copy-*.mjs"]);
   if (!existsSync(next) || !existsSync(stamp) || readFileSync(stamp, "utf8") !== dependencies) {
@@ -53,10 +64,9 @@ async function start() {
   }
   const port = await localPort();
   const url = "http://127.0.0.1:" + port;
-  const server = spawn(process.execPath, [next, "start", "-H", "127.0.0.1", "-p", String(port)], { stdio: "inherit" });
-  const stop = () => server.kill();
-  process.once("SIGTERM", stop);
-  process.once("SIGINT", stop);
+  if (stopping) return;
+  server = spawn(process.execPath, [next, "start", "-H", "127.0.0.1", "-p", String(port)], { stdio: "inherit" });
+  server.once("exit", () => lock.close());
   for (let i = 0; i < 120 && server.exitCode === null && !server.signalCode; i++) {
     await delay(500);
     const response = await fetch(url, { signal: AbortSignal.timeout(4000) }).catch(() => null);
@@ -72,6 +82,7 @@ async function start() {
     }
     return;
   }
+  if (stopping) return;
   stop();
   throw new Error("The local server did not start. Check the messages above.");
 }

@@ -10,6 +10,8 @@ export type TableRow = {
   col: number | null;
   field: string;
   mosaic: string;
+  pair: number;
+  chm: string;
   area_m2: number | null;
   canopy_cover_pct: number | null;
   plot_length_m: number | null;
@@ -21,14 +23,16 @@ export type TableRow = {
   lengthLine: [Position, Position] | null;
 };
 
-const BASE = ["plot_id", "row", "col", "field", "mosaic", "area_m2", "canopy_cover_pct", "plot_length_m", "plot_width_m", "flags", "search_length_m"] as const;
+const BASE = ["plot_id", "row", "col", "field", "mosaic", "area_m2", "canopy_cover_pct", "plot_length_m", "plot_width_m", "flags", "search_length_m", "pair", "chm"] as const;
 
 export function rowsFrom(plots: ResultPlot[]): TableRow[] {
   return plots.map((plot) => {
     const extra: TableRow["extra"] = {};
     for (const [key, value] of Object.entries(plot.properties)) {
       if (key === "row" || key === "col") continue;
-      extra[key] = value;
+      let name = key;
+      while (name === "pair" || name === "chm" || Object.hasOwn(extra, name)) name = "source_" + name;
+      extra[name] = value;
     }
     return {
       plot_id: plot.id,
@@ -36,6 +40,8 @@ export function rowsFrom(plots: ResultPlot[]): TableRow[] {
       col: plot.col,
       field: plot.field,
       mosaic: plot.mosaic,
+      pair: plot.pair + 1,
+      chm: plot.chm,
       area_m2: plot.areaM2,
       canopy_cover_pct: plot.coverPct,
       plot_length_m: plot.lengthM,
@@ -84,6 +90,7 @@ export function csvText(rows: TableRow[], unit: Unit = "m") {
       num(displayValue(row.plot_width_m, unit), 4),
       row.flags,
       num(displayValue(row.search_length_m, unit), 3),
+      row.pair, row.chm,
       ...extras.map((key) => row.extra[key] ?? ""),
     ];
     lines.push(values.map(csvCell).join(","));
@@ -106,6 +113,7 @@ export async function xlsxBlob(rows: TableRow[], unit: Unit = "m") {
     displayValue(row.plot_width_m, unit),
     row.flags,
     displayValue(row.search_length_m, unit),
+    row.pair, row.chm,
     ...extras.map((key) => row.extra[key] ?? null),
   ]);
   const zip = new JSZip();
@@ -171,6 +179,8 @@ function propertiesOf(row: TableRow, kind: string, unit: Unit) {
     col: row.col,
     field: row.field,
     mosaic: row.mosaic,
+    pair: row.pair,
+    chm: row.chm,
     [column("area_m2", unit)]: displayValue(row.area_m2, unit, true),
     canopy_cover_pct: row.canopy_cover_pct,
     [column("plot_length_m", unit)]: displayValue(row.plot_length_m, unit),
@@ -288,6 +298,8 @@ const DBF_FIELDS = [
   { name: "WIDTH_M", type: "N", size: 12, dec: 3 },
   { name: "FLAGS", type: "C", size: 80, dec: 0 },
   { name: "SEARCH_M", type: "N", size: 12, dec: 3 },
+  { name: "PAIR", type: "N", size: 8, dec: 0 },
+  { name: "CHM", type: "C", size: 120, dec: 0 },
 ];
 
 function writeDbf(rows: TableRow[], unit: Unit = "m") {
@@ -327,6 +339,7 @@ function writeDbf(rows: TableRow[], unit: Unit = "m") {
       num(displayValue(row.plot_width_m, unit), 3),
       row.flags,
       num(displayValue(row.search_length_m, unit), 3),
+      String(row.pair), row.chm,
     ];
     let cursor = offset + 1;
     DBF_FIELDS.forEach((field, fieldIndex) => {

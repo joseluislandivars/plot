@@ -320,7 +320,7 @@ export function PlotApp() {
         }
         if (!mapped) return finish(null, true);
         previewProgress.set(percent === 100 ? null : percent);
-        finish(mapped, percent === 100);
+        finish({ ...mapped, complete: percent === 100 }, percent === 100);
       } catch {
         finish(null, true);
       }
@@ -370,7 +370,7 @@ export function PlotApp() {
   return (
     <main className="relative h-dvh">
       <Toaster theme="light" position="top-center" />
-      <MapCanvas metric={unit === "m"} basemap={basemap} plots={result ? mapData.plots : outlines} canopy={mapData.canopy} lines={mapData.lines} image={image} fitKey={fitKey} zoom={zoom} onSelect={setSelected} />
+      <MapCanvas metric={unit === "m"} basemap={basemap} plots={result ? mapData.plots : outlines} canopy={mapData.canopy} lines={mapData.lines} image={image} detailFile={!running && image?.complete ? file : null} fitKey={fitKey} zoom={zoom} onSelect={setSelected} />
       <div className="map-chrome">
         <div className="language-pill glass pointer-events-auto w-fit rounded-full p-[5px]">
           <LanguageToggle className="bg-transparent" />

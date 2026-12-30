@@ -25,4 +25,4 @@ if ! node -e 'process.exit(Number(process.versions.node.split(".")[0] !== "24"))
   fi
   export PATH="$PWD/.local-node/$name/bin:$PATH"
 fi
-node scripts/local.mjs "$@"
+exec node scripts/local.mjs "$@"

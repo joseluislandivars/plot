@@ -6,7 +6,7 @@ import { factor, inputText } from "@/lib/units";
 
 it("converts length, width, area and extended searches, preserving geometry and cover", async () => {
   const row: TableRow = {
-    plot_id: "A", row: 1, col: 2, field: "", mosaic: "", flags: "", extra: {},
+    plot_id: "A", row: 1, col: 2, field: "", mosaic: "", pair: 1, chm: "", flags: "", extra: {},
     area_m2: 0.3048 ** 2, canopy_cover_pct: 55, plot_length_m: 0.6096,
     plot_width_m: 0.3048, search_length_m: 0.9144,
     plot: { type: "Polygon", coordinates: [[[0,0],[1,0],[1,1],[0,0]]] }, lengthLine: [[0,0],[0,1]],

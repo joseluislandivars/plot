@@ -4,9 +4,13 @@ Plot measures canopy length, width, area, and green cover for each field plot us
 
 ![Plot measuring canopy length, width, area, and green cover on field plots from the PHENOWEX drone dataset, with dashed plot boundaries, yellow canopy outlines, blue length lines, and the results table.](docs/images/plot-measurement.png)
 
+## Map detail
+
+Pause after zooming in to see a sharper window on compatible 8-bit RGB GeoTIFFs. The app uses the available processor and memory hints to limit the window to 1,280–2,304 pixels per side. It reads only the needed region, using a suitable overview when available. If the source blocks are too large, the overview stays visible. Zoom in further or use a tiled GeoTIFF with overviews for very large mosaics. The detail layer is for viewing only and pauses during processing.
+
 ## Run locally
 
-[Download Plot for macOS or Windows](https://github.com/joseluislandivars/plot/releases/download/v1.1.0/plot-1.1.0.zip) and extract the ZIP. The launcher sets up Node.js 24 automatically. The first launch needs internet and may take a few minutes.
+[Download Plot for macOS or Windows](https://github.com/joseluislandivars/plot/releases/download/v1.2.0/plot-1.2.0.zip) and extract the ZIP. The launcher sets up Node.js 24 automatically. The first launch needs internet and may take a few minutes.
 
 - **Windows** — Double-click **Start.cmd** in the extracted folder.
 - **macOS** — In Finder, right-click the extracted folder, choose **Open in Terminal** and run the command below.
@@ -22,6 +26,8 @@ Your files stay on your computer. Choose **Map style → None** to work without 
 Large mosaics without built-in previews appear in sections as they load. The map shows preview progress separately from processing. For faster loading, copy files from a network drive to local storage. The preview does not change the source files or the data used for analysis.
 
 Measurements default to feet, square feet and acres. Choose **Units** to switch to metres, square metres and hectares. Switch at any time to update settings, results and downloads. Plot still expects projected input files and canopy heights in metres.
+
+Downloads identify the input pair (numbered from 1), mosaic and CHM filename. A blank canopy cover value means the measurement was unavailable. A measured zero is recorded as zero.
 
 ## Example output
 
@@ -99,7 +105,7 @@ Developed by **Jose L. Landivar Scott**. Plot is a personal project and is not a
 
 ## How to cite
 
-Jose L. Landivar Scott (2026). *Plot* ([v1.1.0](https://github.com/joseluislandivars/plot/releases/tag/v1.1.0)).
+Jose L. Landivar Scott (2026). *Plot* ([v1.2.0](https://github.com/joseluislandivars/plot/releases/tag/v1.2.0)).
 
 ## Support
 
