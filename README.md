@@ -10,7 +10,7 @@ Pause after zooming in to see a sharper window on compatible 8-bit RGB GeoTIFFs.
 
 ## Run locally
 
-[Download Plot for macOS or Windows](https://github.com/joseluislandivars/plot/releases/download/v1.2.0/plot-1.2.0.zip) and extract the ZIP. The launcher sets up Node.js 24 automatically. The first launch needs internet and may take a few minutes.
+[Download Plot for macOS or Windows](https://github.com/joseluislandivars/plot/releases/download/v1.2.1/plot-1.2.1.zip) and extract the ZIP. The launcher sets up Node.js 24 automatically. The first launch needs internet and may take a few minutes.
 
 - **Windows** — Double-click **Start.cmd** in the extracted folder.
 - **macOS** — In Finder, right-click the extracted folder, choose **Open in Terminal** and run the command below.
@@ -29,18 +29,9 @@ Measurements default to feet, square feet and acres. Choose **Units** to switch 
 
 Downloads identify the input pair (numbered from 1), mosaic and CHM filename. A blank canopy cover value means the measurement was unavailable. A measured zero is recorded as zero.
 
-## Example output
+## Cyprus sample
 
-To reproduce this chart, upload `plots.geojson`, `mosaic.tif` and `height.tif` from [public/sample](public/sample). Choose `m · m² · ha`, then **Peanut → Measure**. The chart shows the third row of that 12-plot example. Plot R03_C04 has **7.20 m²** of canopy and **30.2%** green cover.
-
-![Four simulated plots in row 3, with canopy length, width, area and cover. Area increases from 5.04 to 7.20 square meters.](docs/images/measurements.png)
-
-<details>
-<summary>See a measurement on the map and in the results table</summary>
-
-![Plot sample run with plot R01_C02 selected in the table and highlighted on the map. Blue lines show canopy length.](docs/images/sample-run.png)
-
-</details>
+Open the plot outlines, RGB mosaic and height model from [public/sample](public/sample). Choose **Custom** and review the suggested settings before measuring.
 
 ## How Plot measures canopy
 
@@ -97,15 +88,21 @@ Developed by **Jose L. Landivar Scott**. Plot is a personal project and is not a
 
   **Canopy cover.** Plot applies Oklahoma State University’s [RGB classification](lib/canopeo.ts) to drone imagery. Plot adds its own [height and connected-area filters](lib/measure.ts) for canopy dimensions.
 
-### Data and software
+### Data
 
-- Sajjad, N., Kamilaris, A., Pallides, A., & Padubidri, C. (2026). [UAV-LiDAR dataset for high-throughput phenotyping of triticale and durum wheat genotypes in Athalassa, Cyprus (2024–2025)](https://doi.org/10.5281/zenodo.23529043). *Zenodo*, PHENOWEX dataset, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Sajjad, N., Kamilaris, A., Pallides, A., & Padubidri, C. (2026). [UAV-LiDAR Dataset for High-Throughput Phenotyping of Triticale and Durum Wheat Genotypes in Athalassa, Cyprus (2024–2025)](https://doi.org/10.5281/zenodo.23529043). *Zenodo*, record 23529043. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-  **Example imagery.** The preview and walkthrough use a subset of the drone data. The video uses the original plot boundaries and a canopy height model derived from the surface and terrain models. The [12-plot sample](public/sample/) is simulated.
+  The walkthrough uses the original boundaries and derived canopy heights. See [sample processing](public/sample).
+
+### Software
+
+- Schindler, F., & contributors. [GeoTIFF.js](https://github.com/geotiffjs/geotiff.js), v3.0.5. GitHub, MIT.
+
+  Reads RGB and height windows for each plot.
 
 ## How to cite
 
-Jose L. Landivar Scott (2026). *Plot* ([v1.2.0](https://github.com/joseluislandivars/plot/releases/tag/v1.2.0)).
+Jose L. Landivar Scott (2026). *Plot* ([v1.2.1](https://github.com/joseluislandivars/plot/releases/tag/v1.2.1)).
 
 ## Support
 
