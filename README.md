@@ -10,7 +10,7 @@ Pause after zooming in to see a sharper window on compatible 8-bit RGB GeoTIFFs.
 
 ## Run locally
 
-[Download Plot for macOS or Windows](https://github.com/joseluislandivars/plot/releases/download/v1.2.1/plot-1.2.1.zip) and extract the ZIP. The launcher sets up Node.js 24 automatically. The first launch needs internet and may take a few minutes.
+[Download Plot for macOS or Windows](https://github.com/joseluislandivars/plot/releases/download/v1.2.2/plot-1.2.2.zip) and extract the ZIP. The launcher sets up Node.js 24 automatically. The first launch needs internet and may take a few minutes.
 
 - **Windows** — Double-click **Start.cmd** in the extracted folder.
 - **macOS** — In Finder, right-click the extracted folder, choose **Open in Terminal** and run the command below.
@@ -102,7 +102,7 @@ Developed by **Jose L. Landivar Scott**. Plot is a personal project and is not a
 
 ## How to cite
 
-Jose L. Landivar Scott (2026). *Plot* ([v1.2.1](https://github.com/joseluislandivars/plot/releases/tag/v1.2.1)).
+Jose L. Landivar Scott (2026). *Plot* ([v1.2.2](https://github.com/joseluislandivars/plot/releases/tag/v1.2.2)).
 
 ## Support
 

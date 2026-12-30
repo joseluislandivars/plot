@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCoordinates, formatFieldArea, summarizeAreas } from "@/lib/area-pill";
+import { formatCoordinates, formatFieldArea, summarizeAreas, summarizeFieldArea, uniquePlotFeatures } from "@/lib/area-pill";
 
 const square = (west: number, south: number, size = 0.01): GeoJSON.Feature => ({
   type: "Feature",
@@ -31,6 +31,38 @@ describe("boundary pill", () => {
     const two = summarizeAreas([square(-97.7, 27.66), square(-97.68, 27.66)])!;
     expect(two.center[0]).toBeCloseTo(-97.685, 5);
     expect(summarizeAreas([])).toBeNull();
+  });
+
+  it("keeps field area the same for 1 pair and 2 pairs", () => {
+    const outlines = [square(-97.7, 27.66), square(-97.68, 27.66)].map((feature, index) => ({
+      ...feature,
+      properties: { id: String(index) },
+    }));
+    const pairFeatures = (pair: number) => outlines.map((feature, index) => ({
+      ...feature,
+      properties: { id: pair + ":" + index },
+    }));
+    const onePair = pairFeatures(0);
+    const twoPairs = [...pairFeatures(0), ...pairFeatures(1)];
+    const expected = summarizeAreas(outlines)!;
+    const doubled = summarizeAreas(twoPairs)!;
+
+    expect(twoPairs).toHaveLength(4);
+    expect(doubled.acres).toBeCloseTo(expected.acres * 2, 8);
+    expect(uniquePlotFeatures(onePair)).toHaveLength(2);
+    expect(uniquePlotFeatures(twoPairs)).toHaveLength(2);
+
+    const one = summarizeFieldArea(outlines, onePair)!;
+    const two = summarizeFieldArea(outlines, twoPairs)!;
+    expect(one.acres).toBeCloseTo(expected.acres, 8);
+    expect(two.acres).toBeCloseTo(expected.acres, 8);
+    expect(two.acres).toBeCloseTo(one.acres, 8);
+    expect(formatFieldArea(two.acres, "en", true)).toBe(formatFieldArea(one.acres, "en", true));
+
+    const fallbackOne = summarizeFieldArea([], onePair)!;
+    const fallbackTwo = summarizeFieldArea([], twoPairs)!;
+    expect(fallbackOne.acres).toBeCloseTo(expected.acres, 8);
+    expect(fallbackTwo.acres).toBeCloseTo(expected.acres, 8);
   });
 
   it("formats lat, lon with 5 decimals and a dot decimal point", () => {

@@ -46,6 +46,39 @@ function ringStats(ring: readonly Position[]) {
   };
 }
 
+/** Plot id from a map feature. Result features use "pair:plotId"; outlines use the plot index. */
+function plotIdOf(feature: GeoJSON.Feature): string {
+  const raw = feature.properties && "id" in feature.properties ? feature.properties.id : feature.id;
+  const text = raw == null ? "" : String(raw);
+  const colon = text.indexOf(":");
+  return colon >= 0 ? text.slice(colon + 1) : text;
+}
+
+/** Keep one feature per plot so repeated measurement pairs do not inflate field area. */
+export function uniquePlotFeatures(features: readonly GeoJSON.Feature[] | null | undefined): GeoJSON.Feature[] {
+  if (!features?.length) return [];
+  const seen = new Set<string>();
+  const unique: GeoJSON.Feature[] = [];
+  for (const feature of features) {
+    const id = plotIdOf(feature);
+    if (id) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+    }
+    unique.push(feature);
+  }
+  return unique;
+}
+
+/** Field area from plot outlines when present; otherwise unique result plots. Independent of pair count. */
+export function summarizeFieldArea(
+  outlines: readonly GeoJSON.Feature[] | null | undefined,
+  resultPlots?: readonly GeoJSON.Feature[] | null,
+): AreaSummary | null {
+  if (outlines?.length) return summarizeAreas(outlines);
+  return summarizeAreas(uniquePlotFeatures(resultPlots));
+}
+
 /** Total area (acres) and area-weighted center ([lon, lat]) of WGS84 polygon features, or null when there are none. */
 export function summarizeAreas(features: readonly GeoJSON.Feature[] | null | undefined): AreaSummary | null {
   if (!features?.length) return null;

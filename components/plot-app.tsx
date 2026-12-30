@@ -8,7 +8,7 @@ import { toast, Toaster } from "sonner";
 import { UnitPicker } from "@/components/unit-picker";
 import { displayValue, factor, guidance, inputText, type Unit } from "@/lib/units";
 import { AreaPill } from "@/components/area-pill";
-import { summarizeAreas } from "@/lib/area-pill";
+import { summarizeFieldArea } from "@/lib/area-pill";
 import { LocalRun } from "@/components/local-run";
 import { LanguageToggle, useDocumentLanguage, useFill, useT } from "@/components/locale";
 import { MapCanvas, type MapImage } from "@/components/map/MapCanvas";
@@ -263,7 +263,7 @@ export function PlotApp() {
   }, [result, pairFilter]);
 
   const mapData = useMemo(() => projectResult(result, visible, selected), [result, visible, selected]);
-  const areaSummary = useMemo(() => summarizeAreas((result ? mapData.plots : outlines).features), [result, mapData, outlines]);
+  const areaSummary = useMemo(() => summarizeFieldArea(outlines.features, result ? mapData.plots.features : null), [outlines, result, mapData]);
   const mosaics = pairs.filter(pair => pair.rgb);
   const active = result && pairFilter !== "all" ? mosaics[pairFilter]
     : mosaics.find(pair => pair.key === previewKey) ?? mosaics[0];
