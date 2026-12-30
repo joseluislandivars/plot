@@ -6,7 +6,7 @@ Plot measures canopy length, width, area, and green cover for each field plot us
 
 ## Run locally
 
-[Download Plot for macOS or Windows](https://github.com/joseluislandivars/plot/archive/refs/heads/main.zip) and extract the ZIP. The launcher sets up Node.js 24 automatically. The first launch needs internet and may take a few minutes.
+[Download Plot for macOS or Windows](https://github.com/joseluislandivars/plot/releases/download/v1.1.0/plot-1.1.0.zip) and extract the ZIP. The launcher sets up Node.js 24 automatically. The first launch needs internet and may take a few minutes.
 
 - **Windows** — Double-click **Start.cmd** in the extracted folder.
 - **macOS** — In Finder, right-click the extracted folder, choose **Open in Terminal** and run the command below.
@@ -37,6 +37,10 @@ To reproduce this chart, upload `plots.geojson`, `mosaic.tif` and `height.tif` f
 </details>
 
 ## How Plot measures canopy
+
+**Local processing.** Plot measures independent plots with up to four workers, then rechecks clipped searches using the full set of first-pass results. It retains input order and retries failed jobs locally. A worker can reuse up to 16 MiB of recently read full-width Float32 height strips per model. The original raster resolution and height values are preserved.
+
+**Boundary precision.** Plot permits a shared-edge sliver only when its area is at most 1 mm² and at most one millionth of the smaller polygon. Correct larger overlaps before measuring.
 
 1. **Load the layers.** Choose nonoverlapping plot polygons in GeoJSON or a zipped shapefile. Add an RGB GeoTIFF and its canopy height GeoTIFF in meters. The RGB mosaic needs a projected coordinate system in meters, such as UTM. Plot aligns the boundaries and samples height on the RGB grid.
    Plot shows the boundaries and a downsampled mosaic as you load them, in either order. The height model is only needed for settings and measurements.
@@ -95,7 +99,7 @@ Developed by **Jose L. Landivar Scott**. Plot is a personal project and is not a
 
 ## How to cite
 
-Jose L. Landivar Scott (2026). *Plot* ([v1.0.0](https://github.com/joseluislandivars/plot/releases/tag/v1.0.0)).
+Jose L. Landivar Scott (2026). *Plot* ([v1.1.0](https://github.com/joseluislandivars/plot/releases/tag/v1.1.0)).
 
 ## Support
 

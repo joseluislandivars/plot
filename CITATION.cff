@@ -5,8 +5,8 @@ title: "Plot"
 authors:
   - family-names: "Landivar Scott"
     given-names: "Jose L."
-version: "1.0.0"
-date-released: 2026-12-17
+version: "1.1.0"
+date-released: 2026-12-30
 repository-code: "https://github.com/joseluislandivars/plot"
-url: "https://github.com/joseluislandivars/plot/releases/tag/v1.0.0"
+url: "https://github.com/joseluislandivars/plot/releases/tag/v1.1.0"
 license: MIT

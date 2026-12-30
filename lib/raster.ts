@@ -77,6 +77,39 @@ export async function readRgbWindow(source: OpenedRaster, win: PixelWindow) {
   return { rgb, valid, transform: windowTransform(source.transform, win.col, win.row) };
 }
 
+// Ground writes wide compressed strips. Reuse recently decoded strips
+// across neighboring plots, with at most 16 MiB retained per CHM and worker.
+const heightStrips = new WeakMap<GeoTIFFImage, Map<number, Float32Array>>();
+export async function readHeightWindow(image: GeoTIFFImage, win: PixelWindow) {
+  const width = image.getWidth(), rows = image.getTileHeight();
+  const limit = Math.floor(16 * 1024 * 1024 / (width * rows * 4));
+  const bottom = win.row + win.height;
+  if (image.getTileWidth() !== width || rows < 8 || limit < 1 ||
+      image.getBitsPerSample(0) !== 32 || image.getSampleFormat(0) !== 3) {
+    return (await image.readRasters({
+      window: [win.col, win.row, win.col + win.width, bottom], samples: [0], interleave: false,
+    }))[0];
+  }
+  let cache = heightStrips.get(image);
+  if (!cache) heightStrips.set(image, cache = new Map());
+  const values = new Float32Array(win.width * win.height);
+  for (let top = Math.floor(win.row / rows) * rows; top < bottom; top += rows) {
+    let strip = cache.get(top);
+    if (strip) cache.delete(top);
+    else {
+      if (cache.size >= limit) cache.delete(cache.keys().next().value!);
+      const end = Math.min(image.getHeight(), top + rows);
+      strip = (await image.readRasters({ window: [0, top, width, end], samples: [0], interleave: true })) as Float32Array;
+    }
+    cache.set(top, strip);
+    for (let y = Math.max(top, win.row); y < Math.min(bottom, top + rows); y++) {
+      const start = (y - top) * width + win.col;
+      values.set(strip.subarray(start, start + win.width), (y - win.row) * win.width);
+    }
+  }
+  return values;
+}
+
 export async function readChmOnGrid(
   source: OpenedRaster,
   dest: Affine,
@@ -104,12 +137,7 @@ export async function readChmOnGrid(
   const win = windowForImage(source.full, [minX - pad, minY - pad, maxX + pad, maxY + pad]);
   if (!win) return new Float64Array(destWidth * destHeight).fill(Number.NaN);
   assertWindow(win);
-  const raw = await source.full.image.readRasters({
-    window: [win.col, win.row, win.col + win.width, win.row + win.height],
-    samples: [0],
-    interleave: false,
-  });
-  const values = raw[0];
+  const values = await readHeightWindow(source.full.image, win);
   return sampleNearest(destWidth, destHeight, dest, values, win.width, win.height, windowTransform(source.transform, win.col, win.row), source.nodata, project ?? undefined);
 }
 

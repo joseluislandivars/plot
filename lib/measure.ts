@@ -5,6 +5,7 @@ import { canopeoMask, type RgbPlanes } from "@/lib/canopeo";
 import { PlotError } from "@/lib/errors";
 import { geodesicMetres } from "@/lib/geodesic";
 import {
+  areaOf,
   bboxOf,
   bufferGeom,
   centroidOf,
@@ -126,6 +127,35 @@ export async function measurePlots(
   onPlot?: (done: number, total: number, retry: boolean) => void,
   autoExtend = true,
 ): Promise<MeasuredPlot[]> {
+  return measureSerially(await prepareMeasurement(plots, view, params, toLonLat, onPlot, autoExtend), onPlot);
+}
+
+export type Touched = { left: boolean; right: boolean };
+
+export type PreparedMeasurement = {
+  plots: PlotInput[];
+  results: MeasuredPlot[];
+  clipped: Map<number, Touched>;
+  /** Largest first-pass plot window in pixels, for bounding helper memory. */
+  windowPixels: number;
+  measureFirst(index: number): Promise<void>;
+  retryPlot(index: number): Promise<void>;
+};
+
+/**
+ * Shared by the serial and parallel paths. Setup, per-plot measurement and the
+ * clipped-search retries are the original calculation. Each plot's result only
+ * depends on the inputs and, for retries, on which plots were clipped in the
+ * first pass, so plots can be measured in any order and stored by index.
+ */
+export async function prepareMeasurement(
+  plots: PlotInput[],
+  view: RasterView,
+  params: MeasureParams,
+  toLonLat: (x: number, y: number) => [number, number],
+  onPlot?: (done: number, total: number, retry: boolean) => void,
+  autoExtend = true,
+): Promise<PreparedMeasurement> {
   assertParams(params);
   if (plots.length > MAX_PLOTS) throw new PlotError("At most 65534 plots can be measured in one file.");
   const area = pixelArea(view.transform);
@@ -167,8 +197,6 @@ export async function measurePlots(
     throw new PlotError("No plot search region overlaps the RGB mosaic.");
   }
 
-  const results: MeasuredPlot[] = [];
-  const clipped = new Map<number, { left: boolean; right: boolean }>();
   async function read(index: number, search: Geom, win: PixelWindow, retry = false) {
     const data = await view.read(win);
     return measureWindow(data, {
@@ -176,7 +204,16 @@ export async function measurePlots(
       search, axis: axes[index], params, pixelAreaM2: area, bridge, toLonLat,
     });
   }
+  const results: MeasuredPlot[] = new Array<MeasuredPlot>(plots.length);
+  const clipped = new Map<number, Touched>();
+  let windowPixels = 0;
   for (let index = 0; index < plots.length; index++) {
+    if (!bboxHits(searchBoxes[index], rasterBox)) continue;
+    const win = windowForBounds(view.transform, searchBoxes[index], view.width, view.height);
+    if (win) windowPixels = Math.max(windowPixels, win.width * win.height);
+  }
+
+  async function measureFirst(index: number) {
     const plot = plots[index];
     const base = {
       id: plot.id,
@@ -190,21 +227,22 @@ export async function measurePlots(
     };
     const win = bboxHits(searchBoxes[index], rasterBox) ? windowForBounds(view.transform, searchBoxes[index], view.width, view.height) : null;
     if (!win) {
-      results.push({ ...base, areaM2: null, coverPct: null, lengthM: null, widthM: null, flags: [FLAG_OUTSIDE] });
-      onPlot?.(index + 1, plots.length, false);
-      continue;
+      results[index] = { ...base, areaM2: null, coverPct: null, lengthM: null, widthM: null, flags: [FLAG_OUTSIDE] };
+
+      return;
     }
     const { touched, ...measured } = await read(index, searches[index], win);
     if (autoExtend && (touched.left || touched.right)) {
       clipped.set(index, touched);
     }
-    results.push({ ...base, ...measured });
-    onPlot?.(index + 1, plots.length, false);
+    results[index] = { ...base, ...measured };
+
   }
 
   const pixel = Math.max(Math.hypot(view.transform.a, view.transform.d), Math.hypot(view.transform.b, view.transform.e));
-  let done = 0;
-  for (const [index, initial] of clipped) {
+  async function retryPlot(index: number) {
+    const initial = clipped.get(index);
+    if (!initial) return;
     const limits = searchLimits(index, searches, boundaries, boxes, axes[index], clipped, pixel);
     let touched = initial;
     let previous = windowForBounds(view.transform, searchBoxes[index], view.width, view.height);
@@ -237,9 +275,29 @@ export async function measurePlots(
       results[index] = { ...results[index], ...measured, searchLengthM };
       if (!touched.left && !touched.right) break;
     }
-    onPlot?.(++done, clipped.size, true);
+
   }
-  return results;
+
+  return { plots, results, clipped, windowPixels, measureFirst, retryPlot };
+}
+
+/** Original serial order: every plot in input order, then clipped retries in plot order. */
+export async function measureSerially(
+  prepared: PreparedMeasurement,
+  onPlot?: (done: number, total: number, retry: boolean) => void,
+) {
+  const total = prepared.plots.length;
+  for (let index = 0; index < total; index++) {
+    await prepared.measureFirst(index);
+    onPlot?.(index + 1, total, false);
+  }
+  const order = [...prepared.clipped.keys()].sort((a, b) => a - b);
+  let done = 0;
+  for (const index of order) {
+    await prepared.retryPlot(index);
+    onPlot?.(++done, order.length, true);
+  }
+  return prepared.results;
 }
 
 function measureWindow(
@@ -368,7 +426,10 @@ function assertNoInteriorOverlap(plots: PlotInput[]) {
   const boxes = plots.map((plot) => bboxOf(plot.geometry));
   const cell = Math.max(20, medianSize(boxes));
   for (const [i, j] of candidatePairs(boxes, cell)) {
-    if (intersectionArea(plots[i].geometry, plots[j].geometry) > 1e-8) {
+    // Reprojected shared edges can leave microscopic slivers. Allow at
+    // most one square millimetre and one millionth of the smaller plot.
+    const overlap = intersectionArea(plots[i].geometry, plots[j].geometry);
+    if (overlap > 0 && overlap > 1e-6 * Math.min(1, areaOf(plots[i].geometry), areaOf(plots[j].geometry))) {
       throw new PlotError("Original plot interiors overlap. Correct them before measuring.");
     }
   }

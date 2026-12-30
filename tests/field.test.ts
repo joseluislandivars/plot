@@ -206,6 +206,16 @@ describe("synthetic plot field", () => {
     expect(missing.flags).toContain("low_valid_fraction");
   });
 
+  it("accepts a sub-mm² edge sliver and rejects a real shared strip", async () => {
+    const { rgb, chm } = blank();
+    const plots = (overlap: number) => [
+      rect("A", 500003, 3389996, 500007, 3389998),
+      rect("B", 500007 - overlap, 3389996, 500011, 3389998),
+    ];
+    expect(await measure(plots(0.00000025), rgb, chm, PEANUT_PARAMS)).toHaveLength(2);
+    await expect(measure(plots(0.001), rgb, chm, PEANUT_PARAMS)).rejects.toThrow(/overlap/);
+  });
+
   it("refuses overlapping plot interiors", async () => {
     const { rgb, chm } = blank();
     const plot = rect("A", 500003, 3389996, 500007, 3389998);
