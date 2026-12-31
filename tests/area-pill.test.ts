@@ -1,5 +1,11 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { formatCoordinates, formatFieldArea, summarizeAreas, summarizeFieldArea, uniquePlotFeatures } from "@/lib/area-pill";
+
+function cyprusPlots(): GeoJSON.Feature[] {
+  const data = JSON.parse(readFileSync("public/sample/plots.geojson", "utf8")) as GeoJSON.FeatureCollection;
+  return data.features;
+}
 
 const square = (west: number, south: number, size = 0.01): GeoJSON.Feature => ({
   type: "Feature",
@@ -34,23 +40,25 @@ describe("boundary pill", () => {
   });
 
   it("keeps field area the same for 1 pair and 2 pairs", () => {
-    const outlines = [square(-97.7, 27.66), square(-97.68, 27.66)].map((feature, index) => ({
+    const plots = cyprusPlots();
+    const outlines = plots.map((feature, index) => ({
       ...feature,
       properties: { id: String(index) },
     }));
-    const pairFeatures = (pair: number) => outlines.map((feature, index) => ({
+    const pairFeatures = (pair: number) => plots.map((feature) => ({
       ...feature,
-      properties: { id: pair + ":" + index },
+      properties: { id: pair + ":" + String(feature.properties?.plot_id) },
     }));
     const onePair = pairFeatures(0);
     const twoPairs = [...pairFeatures(0), ...pairFeatures(1)];
     const expected = summarizeAreas(outlines)!;
     const doubled = summarizeAreas(twoPairs)!;
 
-    expect(twoPairs).toHaveLength(4);
+    expect(plots).toHaveLength(80);
+    expect(twoPairs).toHaveLength(160);
     expect(doubled.acres).toBeCloseTo(expected.acres * 2, 8);
-    expect(uniquePlotFeatures(onePair)).toHaveLength(2);
-    expect(uniquePlotFeatures(twoPairs)).toHaveLength(2);
+    expect(uniquePlotFeatures(onePair)).toHaveLength(80);
+    expect(uniquePlotFeatures(twoPairs)).toHaveLength(80);
 
     const one = summarizeFieldArea(outlines, onePair)!;
     const two = summarizeFieldArea(outlines, twoPairs)!;
