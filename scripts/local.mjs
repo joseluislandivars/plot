@@ -1,8 +1,10 @@
 import { spawn, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync, globSync } from "node:fs";
-import { createServer } from "node:net";
+import { existsSync, readFileSync, writeFileSync, globSync, unlinkSync } from "node:fs";
+import { createServer, connect } from "node:net";
+import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 
 import { localPort } from "./port.mjs";
 const windows = process.platform === "win32";
@@ -28,27 +30,90 @@ function fingerprint(patterns) {
   return hash.digest("hex");
 }
 
-async function start() {
-  // Keep concurrent double-clicks from running two installs in the same folder.
-  const lock = createServer();
+function folderBusy() {
+  return new Error("This folder is already open. Check the other terminal window.");
+}
+
+function folderSocket() {
   const key = createHash("sha256").update(process.cwd()).digest("hex").slice(0, 16);
-  const socket = windows ? "\\\\.\\pipe\\setup-" + key : "/tmp/setup-" + key + ".sock";
-  await new Promise((resolve, reject) => {
-    lock.once("error", () => reject(new Error("This folder is already open. Check the other terminal window.")));
-    lock.listen(socket, () => { lock.unref(); resolve(); });
+  return windows ? "\\\\.\\pipe\\setup-" + key : "/tmp/setup-" + key + ".sock";
+}
+
+function listenLock(lock, socket) {
+  return new Promise((resolve, reject) => {
+    const fail = (error) => {
+      lock.off("listening", ok);
+      reject(error);
+    };
+    const ok = () => {
+      lock.off("error", fail);
+      resolve();
+    };
+    lock.once("error", fail);
+    lock.once("listening", ok);
+    lock.listen(socket);
   });
+}
+
+function probeSocket(socket) {
+  return new Promise((resolve) => {
+    const client = connect(socket);
+    const done = (result) => {
+      client.removeAllListeners();
+      client.destroy();
+      resolve(result);
+    };
+    client.once("connect", () => done({ busy: true }));
+    client.once("error", (error) => done({ busy: false, error }));
+  });
+}
+
+function removeStaleSocket(socket) {
+  try { unlinkSync(socket); }
+  catch (error) { if (error.code !== "ENOENT") throw error; }
+}
+
+export async function holdFolderLock() {
+  // Keep concurrent double-clicks from running two installs in the same folder.
+  const socket = folderSocket();
+  let lock = createServer();
+  try {
+    await listenLock(lock, socket);
+  } catch (error) {
+    if (windows || error.code !== "EADDRINUSE") throw folderBusy();
+    const probe = await probeSocket(socket);
+    if (probe.busy) throw folderBusy();
+    if (probe.error?.code !== "ECONNREFUSED" && probe.error?.code !== "ENOENT") throw folderBusy();
+    removeStaleSocket(socket);
+    lock = createServer();
+    try {
+      await listenLock(lock, socket);
+    } catch {
+      throw folderBusy();
+    }
+  }
+  lock.unref();
+  return lock;
+}
+
+async function start() {
+  const lock = await holdFolderLock();
   // Install handlers before setup so a normal stop during npm or the build
   // also releases the folder lock. The shell execs this process on macOS.
   let server;
   let stopping = false;
+  const closeLock = () => {
+    try { lock.close(); } catch { /* already closed */ }
+  };
   const stop = () => {
     stopping = true;
     if (server) server.kill();
-    else lock.close();
+    closeLock();
   };
-  process.once("exit", () => lock.close());
+  process.once("exit", closeLock);
   process.once("SIGTERM", stop);
   process.once("SIGINT", stop);
+  process.once("SIGHUP", stop);
   const stamp = "node_modules/.installed-local";
   const dependencies = fingerprint(["package*.json", "scripts/copy-*.mjs"]);
   if (!existsSync(next) || !existsSync(stamp) || readFileSync(stamp, "utf8") !== dependencies) {
@@ -66,7 +131,7 @@ async function start() {
   const url = "http://127.0.0.1:" + port;
   if (stopping) return;
   server = spawn(process.execPath, [next, "start", "-H", "127.0.0.1", "-p", String(port)], { stdio: "inherit" });
-  server.once("exit", () => lock.close());
+  server.once("exit", closeLock);
   for (let i = 0; i < 120 && server.exitCode === null && !server.signalCode; i++) {
     await delay(500);
     const response = await fetch(url, { signal: AbortSignal.timeout(4000) }).catch(() => null);
@@ -87,7 +152,10 @@ async function start() {
   throw new Error("The local server did not start. Check the messages above.");
 }
 
-start().catch((error) => {
-  console.error(error.message);
-  process.exitCode = 1;
-});
+const entry = process.argv[1] ? resolve(process.argv[1]) : "";
+if (entry === fileURLToPath(import.meta.url)) {
+  start().catch((error) => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+}
