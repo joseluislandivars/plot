@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
+import { LocalServerStoppedBanner } from "@/components/local-server-status-banner";
 
 const APP_NAME = "Plot";
 const POLL_MS = 5000;
@@ -12,7 +13,7 @@ type Locale = "en" | "es" | "pt";
 const TEXT: Record<Locale, { title: string; body: string; reload: string }> = {
   en: {
     title: `${APP_NAME} stopped running`,
-    body: `The terminal window that runs ${APP_NAME} was closed, so this page can no longer process files. Open the ${APP_NAME} folder and run \`bash start.sh\` (macOS) or \`Start.cmd\` (Windows), then reload this page.`,
+    body: `The terminal window that runs ${APP_NAME} was closed, so this page can no longer process files. Open the ${APP_NAME} folder and run bash start.sh (macOS) or Start.cmd (Windows), then reload this page.`,
     reload: "Reload page",
   },
   es: {
@@ -139,19 +140,10 @@ export function LocalServerStatus() {
   if (!halted) return null;
   const text = TEXT[locale];
   return (
-    <div className="local-server-banner banner" role="alert">
-      <svg className="local-server-banner-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="10" />
-        <line x1="12" y1="8" x2="12" y2="12" />
-        <line x1="12" y1="16" x2="12.01" y2="16" />
-      </svg>
-      <div className="local-server-banner-copy">
-        <strong>{text.title}</strong>
-        <p>{text.body}</p>
-      </div>
-      <button type="button" className="local-server-banner-reload" onClick={() => location.reload()}>
-        {text.reload}
-      </button>
-    </div>
+    <LocalServerStoppedBanner
+      title={text.title}
+      body={text.body}
+      reloadLabel={text.reload}
+    />
   );
 }
