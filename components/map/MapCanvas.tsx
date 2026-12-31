@@ -5,6 +5,7 @@ import * as maplibregl from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/components/locale";
 import { BASEMAPS, type BasemapId } from "@/components/map/basemaps";
+import { applyRasterZoom } from "@/lib/raster-zoom";
 import "maplibre-gl/dist/maplibre-gl.css";
 
 maplibregl.setWorkerUrl("/maplibre-gl-worker.mjs");
@@ -13,6 +14,7 @@ export type MapImage = {
   complete?: boolean;
   url: string;
   coordinates: [[number, number], [number, number], [number, number], [number, number]];
+  rasterWidth?: number;
 };
 
 type Props = {
@@ -149,6 +151,7 @@ export function MapCanvas({ detailFile, metric, basemap, plots, canopy, lines, i
           geoRef.current = { plots, canopy, lines };
         }
         syncImage(map, image);
+        applyRasterZoom(map, image);
       }
       if (!fitKey || fitted.current === fitKey) return;
       const bounds = boundsOf(plots, image);
@@ -172,6 +175,14 @@ export function MapCanvas({ detailFile, metric, basemap, plots, canopy, lines, i
     if (!zoom || !mapRef.current) return;
     mapRef.current.zoomTo(mapRef.current.getZoom() + zoom.dir, { duration: 200 });
   }, [zoom]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const sync = () => applyRasterZoom(map, image);
+    sync();
+    map.on("zoom", sync);
+    return () => { map.off("zoom", sync); };
+  }, [image]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -233,6 +244,7 @@ function syncImage(map: maplibregl.Map, image: MapImage | null) {
   if (image && current) {
     const spec = current.serialize();
     if (spec.type !== "image" || spec.url !== image.url || JSON.stringify(spec.coordinates) !== JSON.stringify(image.coordinates)) current.updateImage(image);
+    applyRasterZoom(map, image);
     return;
   }
   if (map.getLayer("ortho")) map.removeLayer("ortho");
@@ -240,7 +252,8 @@ function syncImage(map: maplibregl.Map, image: MapImage | null) {
   if (!image) return;
   map.addSource("ortho", { type: "image", url: image.url, coordinates: image.coordinates });
   const before = map.getLayer("canopy-fill") ? "canopy-fill" : undefined;
-  map.addLayer({ id: "ortho", type: "raster", source: "ortho" }, before);
+  map.addLayer({ id: "ortho", type: "raster", source: "ortho", paint: { "raster-fade-duration": 0 } }, before);
+  applyRasterZoom(map, image);
 }
 
 function boundsOf(data: GeoJSON.FeatureCollection | null, image: MapImage | null): [[number, number], [number, number]] | null {

@@ -327,10 +327,10 @@ export function PlotApp() {
         if (previewWorker.current === worker) previewWorker.current = null;
       }
     };
-    const show = async (payload: RgbPreview | { blob: Blob; corners: RgbPreview["corners"] }, percent: number) => {
+    const show = async (payload: (RgbPreview | { blob: Blob; corners: RgbPreview["corners"] }) & { sourceWidth: number }, percent: number) => {
       try {
         const mapped = "blob" in payload
-          ? { url: URL.createObjectURL(payload.blob), coordinates: payload.corners }
+          ? { url: URL.createObjectURL(payload.blob), coordinates: payload.corners, rasterWidth: payload.sourceWidth }
           : await previewUrl(payload);
         if (!current) {
           if (mapped?.url.startsWith("blob:")) URL.revokeObjectURL(mapped.url);
@@ -353,8 +353,8 @@ export function PlotApp() {
           previewProgress.set(data.percent);
           return;
         }
-        if (data.type === "frame") void show({ blob: data.blob, corners: data.corners }, data.percent);
-        else void show(data.preview, data.percent);
+        if (data.type === "frame") void show({ blob: data.blob, corners: data.corners, sourceWidth: data.sourceWidth }, data.percent);
+        else void show({ ...data.preview, sourceWidth: data.sourceWidth }, data.percent);
       };
       worker.onerror = worker.onmessageerror = () => finish(null, true);
       worker.postMessage(file);
@@ -840,7 +840,7 @@ function PreviewProgress() {
   );
 }
 
-async function previewUrl(preview: RgbPreview): Promise<MapImage | null> {
+async function previewUrl(preview: RgbPreview & { sourceWidth?: number }): Promise<MapImage | null> {
   const canvas = document.createElement("canvas");
   canvas.width = preview.width;
   canvas.height = preview.height;
@@ -851,7 +851,7 @@ async function previewUrl(preview: RgbPreview): Promise<MapImage | null> {
   context.putImageData(image, 0, 0);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) return null;
-  return { url: URL.createObjectURL(blob), coordinates: preview.corners };
+  return { url: URL.createObjectURL(blob), coordinates: preview.corners, rasterWidth: preview.sourceWidth };
 }
 
 function saveText(name: string, text: string, type: string) {
