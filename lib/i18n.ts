@@ -190,7 +190,7 @@ export const ES: Record<string, string> = {
     "No se pudo alinear el modelo de altura con el mosaico. Usa el mismo CRS u otro que esta app pueda reproyectar.",
   "Plot stopped running": "Plot dejó de ejecutarse",
   "The terminal window that runs Plot was closed, so this page can no longer process files. Open the Plot folder and run `bash start.sh` (macOS) or `Start.cmd` (Windows), then reload this page.":
-    "Se cerró la ventana de la terminal que ejecuta Plot, así que esta página ya no puede procesar archivos. Abre la carpeta de Plot y ejecuta `bash start.sh` (macOS) o `Start.cmd` (Windows), luego recarga esta página.",
+    "Se cerró la ventana de terminal que ejecuta Plot, así que esta página ya no puede procesar archivos. Abre la carpeta de Plot y ejecuta `bash start.sh` (macOS) o `Start.cmd` (Windows), luego recarga esta página.",
   "Reload page": "Recargar página",
   Stopped: "Detenido",
   "The raster could not be read.": "No se pudo leer el ráster.",
@@ -342,9 +342,9 @@ export const PT: Record<string, string> = {
   "Choose plots and one RGB mosaic with a canopy height model.": "Selecione as parcelas, um mosaico RGB e um modelo de altura do dossel.",
   "This coordinate system cannot be used. Use a projected CRS in metres.": "Use um sistema de coordenadas projetado em metros.",
   "The canopy height model could not be aligned to the mosaic. Use the same CRS or a CRS this app can reproject.": "Não foi possível alinhar o modelo de altura ao mosaico. Use o mesmo sistema de coordenadas ou um que o aplicativo possa reprojetar.",
-  "Plot stopped running": "O Plot parou de executar",
+  "Plot stopped running": "Plot parou de executar",
   "The terminal window that runs Plot was closed, so this page can no longer process files. Open the Plot folder and run `bash start.sh` (macOS) or `Start.cmd` (Windows), then reload this page.":
-    "A janela do terminal que executa o Plot foi fechada, então esta página não pode mais processar arquivos. Abra a pasta do Plot e execute `bash start.sh` (macOS) ou `Start.cmd` (Windows), depois recarregue esta página.",
+    "A janela do terminal que executa Plot foi fechada, então esta página não pode mais processar arquivos. Abra a pasta do Plot e execute `bash start.sh` (macOS) ou `Start.cmd` (Windows), depois recarregue esta página.",
   "Reload page": "Recarregar página",
   Stopped: "Parado",
   "The raster could not be read.": "Não foi possível ler a imagem.",
