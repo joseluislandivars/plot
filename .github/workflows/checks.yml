@@ -31,8 +31,12 @@ jobs:
       - name: Exercise the sample field and downloads
         run: |
           npm start &
+          echo $! > /tmp/plot-server.pid
           curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:4721/ -o /dev/null
           npm run test:sample
+          kill "$(cat /tmp/plot-server.pid)"
+      - name: Detect a closed local launcher
+        run: node tests/e2e/local-stop.mjs
 
   launcher:
     strategy:

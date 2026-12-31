@@ -188,6 +188,11 @@ export const ES: Record<string, string> = {
   "This coordinate system cannot be used. Use a projected CRS in metres.": "Este sistema de coordenadas no se puede usar. Usa un CRS proyectado en metros.",
   "The canopy height model could not be aligned to the mosaic. Use the same CRS or a CRS this app can reproject.":
     "No se pudo alinear el modelo de altura con el mosaico. Usa el mismo CRS u otro que esta app pueda reproyectar.",
+  "Plot stopped running": "Plot dejó de ejecutarse",
+  "The terminal window that runs Plot was closed, so this page can no longer process files. Open the Plot folder and run `bash start.sh` (macOS) or `Start.cmd` (Windows), then reload this page.":
+    "Se cerró la ventana de la terminal que ejecuta Plot, así que esta página ya no puede procesar archivos. Abre la carpeta de Plot y ejecuta `bash start.sh` (macOS) o `Start.cmd` (Windows), luego recarga esta página.",
+  "Reload page": "Recargar página",
+  Stopped: "Detenido",
   "The raster could not be read.": "No se pudo leer el ráster.",
   "A plot window is too large to read. Use coarser imagery or a shorter search.":
     "La ventana de una parcela es demasiado grande. Usa una imagen más gruesa o una búsqueda más corta.",
@@ -337,6 +342,11 @@ export const PT: Record<string, string> = {
   "Choose plots and one RGB mosaic with a canopy height model.": "Selecione as parcelas, um mosaico RGB e um modelo de altura do dossel.",
   "This coordinate system cannot be used. Use a projected CRS in metres.": "Use um sistema de coordenadas projetado em metros.",
   "The canopy height model could not be aligned to the mosaic. Use the same CRS or a CRS this app can reproject.": "Não foi possível alinhar o modelo de altura ao mosaico. Use o mesmo sistema de coordenadas ou um que o aplicativo possa reprojetar.",
+  "Plot stopped running": "O Plot parou de executar",
+  "The terminal window that runs Plot was closed, so this page can no longer process files. Open the Plot folder and run `bash start.sh` (macOS) or `Start.cmd` (Windows), then reload this page.":
+    "A janela do terminal que executa o Plot foi fechada, então esta página não pode mais processar arquivos. Abra a pasta do Plot e execute `bash start.sh` (macOS) ou `Start.cmd` (Windows), depois recarregue esta página.",
+  "Reload page": "Recarregar página",
+  Stopped: "Parado",
   "The raster could not be read.": "Não foi possível ler a imagem.",
   "A plot window is too large to read. Use coarser imagery or a shorter search.": "A janela de uma parcela é grande demais. Reduza a resolução ou o comprimento da busca.",
   "This coordinate system cannot be shown on the map. Downloads keep the mosaic coordinates.": "O mapa não suporta esse sistema. Os arquivos mantêm as coordenadas do mosaico.",

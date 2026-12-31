@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { LocalServerStatus } from "@/components/local-server-status";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -16,7 +17,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" className="h-full antialiased">
-      <body className="h-dvh overflow-hidden">{children}</body>
+      <body className="h-dvh overflow-hidden">
+        <LocalServerStatus />
+        {children}
+      </body>
     </html>
   );
 }

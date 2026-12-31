@@ -10,6 +10,7 @@ import { displayValue, factor, guidance, inputText, type Unit } from "@/lib/unit
 import { AreaPill } from "@/components/area-pill";
 import { summarizeFieldArea } from "@/lib/area-pill";
 import { LocalRun } from "@/components/local-run";
+import { useLocalServerStopped } from "@/components/local-server-status";
 import { LanguageToggle, useDocumentLanguage, useFill, useT } from "@/components/locale";
 import { MapCanvas, type MapImage } from "@/components/map/MapCanvas";
 import type { BasemapId } from "@/components/map/basemaps";
@@ -37,6 +38,7 @@ export function PlotApp() {
   const [unit, setUnit] = useState<Unit>("ft");
   const t = useT();
   const fillText = useFill();
+  const localStopped = useLocalServerStopped();
   useDocumentLanguage();
   const [pairs, setPairs] = useState<PairSlot[]>([{ key: 1, rgb: null, chm: null }]);
   const [boundary, setBoundary] = useState<File | null>(null);
@@ -95,8 +97,23 @@ export function PlotApp() {
   const [loading, setLoading] = useState(false);
   const workerRef = useRef<Worker | null>(null);
   const nextKey = useRef(2);
+  const [halted, setHalted] = useState(false);
 
   useEffect(() => () => workerRef.current?.terminate(), []);
+
+  if (!localStopped && halted) setHalted(false);
+  if (localStopped) {
+    if ((running || loading || estimating || progress || previewProgress.percent !== null) && !halted) setHalted(true);
+    if (running) setRunning(false);
+    if (loading) setLoading(false);
+    if (progress) setProgress(null);
+  }
+
+  useEffect(() => {
+    if (!localStopped) return;
+    workerRef.current?.terminate();
+    workerRef.current = null;
+  }, [localStopped]);
 
   function stopRun() {
     workerRef.current?.terminate();
@@ -162,6 +179,7 @@ export function PlotApp() {
   }
 
   async function run() {
+    if (localStopped) return;
     const ready = pairs.filter((pair) => pair.rgb && pair.chm);
     if (!boundary || !ready.length || ready.length !== pairs.filter((pair) => pair.rgb || pair.chm).length) {
       toast.error(t(boundary ? "Each pair needs an RGB mosaic and a canopy height model." : "Choose plots and one RGB mosaic with a canopy height model."));
@@ -283,7 +301,7 @@ export function PlotApp() {
     setPreview(null);
   }, [file]);
   useEffect(() => {
-    if (!file || estimating || running) {
+    if (!file || estimating || running || localStopped) {
       previewWorker.current?.terminate();
       previewWorker.current = null;
       return;
@@ -348,7 +366,7 @@ export function PlotApp() {
       worker?.terminate();
       if (previewWorker.current === worker) previewWorker.current = null;
     };
-  }, [file, estimating, running]);
+  }, [file, estimating, running, localStopped]);
 
   const mapNote = result && !mapData.ok ? "This coordinate system cannot be shown on the map. Downloads keep the mosaic coordinates." : null;
 
@@ -409,7 +427,7 @@ export function PlotApp() {
           </div>
           <LocalRun />
           <UnitPicker unit={unit} change={setUnit} />
-          <fieldset disabled={running || loading} onChangeCapture={() => setResult(null)}>
+          <fieldset disabled={running || loading || localStopped} onChangeCapture={() => setResult(null)}>
             <div className="flex flex-col gap-1 px-4 py-2">
               <FileSlot label={t("Boundary")} hint={t("GeoJSON or a zipped shapefile. Row and column become ids such as R01_C02.")} file={boundary} accept=".geojson,.json,.zip" onFile={(file) => void chooseBoundary(file)} />
               {plotCount != null ? <p className="text-xs text-muted">{fillText("{n} plots", { n: plotCount })}</p> : null}
@@ -480,7 +498,8 @@ export function PlotApp() {
               </div>
               {preset === "custom" && input ? (
                 <p role="status" className="mb-1 text-xs text-muted">
-                  {estimating ? t("Sampling plots and canopy heights…")
+                  {localStopped && estimating ? t("Stopped")
+                    : estimating ? t("Sampling plots and canopy heights…")
                     : suggestion === null ? t("Could not estimate settings. Review the values before measuring.")
                     : !suggestion?.heightEstimated && overrides.minHeightM === undefined ? t("Too few green pixels with valid heights. Check the 0.05 m default.")
                     : Object.keys(overrides).length ? t("Manual edits kept. Select Custom again to restore suggestions.")
@@ -516,12 +535,14 @@ export function PlotApp() {
                 {t("Include length lines")}
               </label>
               <div className="flex gap-2">
-                <Button variant={running ? "secondary" : "primary"} className="flex-1" disabled={loading || estimating} onClick={running ? stopRun : run}>
+                <Button variant={running ? "secondary" : "primary"} className="flex-1" disabled={loading || estimating || localStopped} onClick={running ? stopRun : run}>
                   {running ? t("Cancel") : t("Measure")}
                 </Button>
                 <Button disabled={loading || running} onClick={clearAll}>{t("Clear")}</Button>
               </div>
-              {progress ? (
+              {localStopped && (halted || running || progress) ? (
+                <div role="status" className="text-xs text-muted">{t("Stopped")}</div>
+              ) : progress ? (
                 <div role="status">
                   <div className="mb-1 flex justify-between text-xs text-muted">
                     <span className="task-progress">{fillText(progress.template, progress.values)}</span>
@@ -796,7 +817,15 @@ const previewProgress = {
 
 function PreviewProgress() {
   const t = useT();
+  const localStopped = useLocalServerStopped();
   const previewPercent = useSyncExternalStore(previewProgress.subscribe, () => previewProgress.percent, () => null);
+  if (localStopped && previewPercent !== null) {
+    return (
+      <div role="status" className="glass flex items-center gap-2 self-start rounded-full px-3 py-1.5 text-xs">
+        {t("Stopped")}
+      </div>
+    );
+  }
   if (previewPercent === null) return null;
   return (
     <div role="status" className="glass flex items-center gap-2 self-start rounded-full px-3 py-1.5 text-xs">

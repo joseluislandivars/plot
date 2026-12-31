@@ -105,15 +105,42 @@ async function start() {
   const closeLock = () => {
     try { lock.close(); } catch { /* already closed */ }
   };
+  const haltServer = () => {
+    if (!server || server.exitCode !== null || server.signalCode) return;
+    try { server.kill("SIGTERM"); } catch { /* already gone */ }
+  };
+  const waitForServer = () => new Promise((resolve) => {
+    if (!server || server.exitCode !== null || server.signalCode) {
+      resolve();
+      return;
+    }
+    const done = () => resolve();
+    server.once("exit", done);
+    setTimeout(() => {
+      if (server && server.exitCode === null && !server.signalCode) {
+        try { server.kill("SIGKILL"); } catch { /* already gone */ }
+      }
+      resolve();
+    }, 4000);
+  });
   const stop = () => {
     stopping = true;
-    if (server) server.kill();
+    haltServer();
     closeLock();
   };
-  process.once("exit", closeLock);
-  process.once("SIGTERM", stop);
-  process.once("SIGINT", stop);
-  process.once("SIGHUP", stop);
+  const stopAndExit = () => {
+    stop();
+    void waitForServer().then(() => process.exit(0));
+  };
+  process.once("exit", () => {
+    haltServer();
+    closeLock();
+  });
+  // Closing the terminal sends SIGHUP. Ctrl+C is SIGINT. Both must stop Next
+  // so an open page can see /api/local-health fail.
+  process.once("SIGTERM", stopAndExit);
+  process.once("SIGINT", stopAndExit);
+  process.once("SIGHUP", stopAndExit);
   const stamp = "node_modules/.installed-local";
   const dependencies = fingerprint(["package*.json", "scripts/copy-*.mjs"]);
   if (!existsSync(next) || !existsSync(stamp) || readFileSync(stamp, "utf8") !== dependencies) {

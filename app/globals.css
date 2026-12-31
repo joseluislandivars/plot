@@ -398,6 +398,46 @@ main:has(.map-dock) .map-legend {
   border-color: #ffdad4;
 }
 
+.local-stop-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+  padding: max(12px, var(--safe-top)) max(16px, var(--safe-right)) 12px max(16px, var(--safe-left));
+  border-bottom: 1px solid #ffdad4;
+  box-shadow: 0 8px 24px rgba(159, 45, 32, 0.12);
+}
+
+.local-stop-banner svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.local-stop-copy {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.local-stop-copy strong {
+  display: block;
+  font-size: 15px;
+}
+
+.local-stop-copy p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.local-stop-banner button {
+  flex: none;
+}
+
 .unit-picker {
   display: inline-flex;
   position: relative;
