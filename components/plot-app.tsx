@@ -327,7 +327,7 @@ export function PlotApp() {
         if (previewWorker.current === worker) previewWorker.current = null;
       }
     };
-    const show = async (payload: RgbPreview | { blob: Blob; corners: RgbPreview["corners"] }, percent: number) => {
+    const show = async (payload: RgbPreview | { blob: Blob; corners: RgbPreview["corners"] }, percent: number, width: number, height: number) => {
       try {
         const mapped = "blob" in payload
           ? { url: URL.createObjectURL(payload.blob), coordinates: payload.corners }
@@ -338,7 +338,7 @@ export function PlotApp() {
         }
         if (!mapped) return finish(null, true);
         previewProgress.set(percent === 100 ? null : percent);
-        finish({ ...mapped, complete: percent === 100 }, percent === 100);
+        finish({ ...mapped, complete: percent === 100, width, height }, percent === 100);
       } catch {
         finish(null, true);
       }
@@ -353,8 +353,8 @@ export function PlotApp() {
           previewProgress.set(data.percent);
           return;
         }
-        if (data.type === "frame") void show({ blob: data.blob, corners: data.corners }, data.percent);
-        else void show(data.preview, data.percent);
+        if (data.type === "frame") void show({ blob: data.blob, corners: data.corners }, data.percent, data.width, data.height);
+        else void show(data.preview, data.percent, data.width, data.height);
       };
       worker.onerror = worker.onmessageerror = () => finish(null, true);
       worker.postMessage(file);
@@ -840,7 +840,7 @@ function PreviewProgress() {
   );
 }
 
-async function previewUrl(preview: RgbPreview): Promise<MapImage | null> {
+async function previewUrl(preview: RgbPreview): Promise<Pick<MapImage, "url" | "coordinates"> | null> {
   const canvas = document.createElement("canvas");
   canvas.width = preview.width;
   canvas.height = preview.height;

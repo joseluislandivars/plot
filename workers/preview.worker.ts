@@ -21,8 +21,8 @@ self.onmessage = async ({ data }: MessageEvent<File>) => {
     async function send(preview: RgbPreview, percent: number) {
       const corners = project(preview);
       const blob = await encodePreview(preview);
-      if (blob) self.postMessage({ type: "frame", blob, corners, percent } satisfies PreviewWorkerMessage);
-      else self.postMessage({ type: "rgba", preview: { ...preview, corners }, percent } satisfies PreviewWorkerMessage, [preview.rgba.buffer]);
+      if (blob) self.postMessage({ type: "frame", blob, corners, percent, width: rgb.width, height: rgb.height } satisfies PreviewWorkerMessage);
+      else self.postMessage({ type: "rgba", preview: { ...preview, corners }, percent, width: rgb.width, height: rgb.height } satisfies PreviewWorkerMessage, [preview.rgba.buffer]);
     }
     const preview = await previewRgb(
       rgb,

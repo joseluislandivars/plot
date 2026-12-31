@@ -37,8 +37,8 @@ export type RgbPreview = {
 
 export type PreviewWorkerMessage =
   | { type: "progress"; percent: number }
-  | { type: "frame"; blob: Blob; corners: RgbPreview["corners"]; percent: number }
-  | { type: "rgba"; preview: RgbPreview; percent: number }
+  | { type: "frame"; blob: Blob; corners: RgbPreview["corners"]; percent: number; width: number; height: number }
+  | { type: "rgba"; preview: RgbPreview; percent: number; width: number; height: number }
   | null;
 
 type Directory = { getValue(name: string): unknown };

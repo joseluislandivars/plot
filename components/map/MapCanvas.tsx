@@ -5,6 +5,7 @@ import * as maplibregl from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/components/locale";
 import { BASEMAPS, type BasemapId } from "@/components/map/basemaps";
+import { DEFAULT_MAX_ZOOM, rasterMaxZoom, rasterPastNative, rasterPixelScale } from "@/lib/map-zoom";
 import "maplibre-gl/dist/maplibre-gl.css";
 
 maplibregl.setWorkerUrl("/maplibre-gl-worker.mjs");
@@ -13,6 +14,8 @@ export type MapImage = {
   complete?: boolean;
   url: string;
   coordinates: [[number, number], [number, number], [number, number], [number, number]];
+  width: number;
+  height: number;
 };
 
 type Props = {
@@ -97,7 +100,13 @@ export function MapCanvas({ detailFile, metric, basemap, plots, canopy, lines, i
     map.on("mouseleave", "plots-fill", () => {
       map.getCanvas().style.cursor = "";
     });
-    map.on("style.load", () => applyData(map, dataRef.current));
+    map.on("style.load", () => {
+      applyData(map, dataRef.current);
+      syncRasterZoom(map, dataRef.current.image);
+    });
+    const syncZoom = () => syncRasterZoom(map, dataRef.current.image);
+    map.on("zoom", syncZoom);
+    map.on("idle", syncZoom);
     // Set compact mode before style data arrives so MapLibre leaves the details closed.
     const credits = map.getContainer().querySelector<HTMLDetailsElement>(".maplibregl-ctrl-attrib");
     if (credits) {
@@ -150,6 +159,7 @@ export function MapCanvas({ detailFile, metric, basemap, plots, canopy, lines, i
         }
         syncImage(map, image);
       }
+      syncRasterZoom(map, image);
       if (!fitKey || fitted.current === fitKey) return;
       const bounds = boundsOf(plots, image);
       if (!bounds) return;
@@ -241,6 +251,24 @@ function syncImage(map: maplibregl.Map, image: MapImage | null) {
   map.addSource("ortho", { type: "image", url: image.url, coordinates: image.coordinates });
   const before = map.getLayer("canopy-fill") ? "canopy-fill" : undefined;
   map.addLayer({ id: "ortho", type: "raster", source: "ortho" }, before);
+  syncRasterZoom(map, image);
+}
+
+function syncRasterZoom(map: maplibregl.Map, image: MapImage | null) {
+  if (!image?.width || !image.height) {
+    if (map.getMaxZoom() !== DEFAULT_MAX_ZOOM) map.setMaxZoom(DEFAULT_MAX_ZOOM);
+    return;
+  }
+  const scale = rasterPixelScale((lngLat) => map.project(lngLat), image.coordinates, image.width, image.height);
+  if (!(scale > 0)) return;
+  const maxZoom = rasterMaxZoom(map.getZoom(), scale);
+  if (Math.abs(map.getMaxZoom() - maxZoom) > 1e-6) map.setMaxZoom(maxZoom);
+  const resampling = rasterPastNative(scale) ? "nearest" : "linear";
+  for (const id of ["ortho", "mosaic-detail"]) {
+    if (map.getLayer(id) && map.getPaintProperty(id, "raster-resampling") !== resampling) {
+      map.setPaintProperty(id, "raster-resampling", resampling);
+    }
+  }
 }
 
 function boundsOf(data: GeoJSON.FeatureCollection | null, image: MapImage | null): [[number, number], [number, number]] | null {
