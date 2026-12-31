@@ -1,8 +1,8 @@
-import { name, version } from "@/package.json";
+import { version } from "@/package.json";
 
 export function GET() {
   return Response.json(
-    { ok: true, app: name, version },
+    { ok: true, app: "Plot", version },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
